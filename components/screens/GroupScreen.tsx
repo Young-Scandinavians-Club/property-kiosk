@@ -17,6 +17,7 @@ import { getApiConfig, getSelectedProperty } from '@/api';
 import type { Booking, BookingRoom } from '@/api';
 import { KioskScreen } from '@/components/screens/KioskScreen';
 import { VehicleIcon } from '@/components/VehicleIcon';
+import { getCountryFlagEmoji } from '@/lib/countryFlags';
 import { useBookingsCalendar } from '@/lib/useBookingsCalendar';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
 import { getVehicleColorHex } from '@/lib/vehicleColors';
@@ -102,10 +103,10 @@ function getBookingColumns(
 function getMemberDisplayName(booking: Booking): string {
   const m = booking.member;
   if (!m) return 'Unknown';
-  if (m.first_name && m.last_name) {
-    return `${m.first_name} ${m.last_name}`;
+  if (m.first_name || m.last_name) {
+    return `${m.first_name} ${m.last_name}`.trim();
   }
-  return m.email ?? 'Unknown';
+  return 'Unknown';
 }
 
 function getInitials(booking: Booking): string {
@@ -167,6 +168,43 @@ function fixAvatarUrlForDevice(url: string | undefined): string | undefined {
   return resolvedUrl;
 }
 
+/** Small flag badge at the avatar's bottom-right corner, matching ysc.org's
+ *  default :badge avatar identity treatment (core_components.ex). */
+function CountryFlagBadge({
+  country,
+  avatarSize,
+}: {
+  country: string | null | undefined;
+  avatarSize: number;
+}) {
+  const badgeSize = Math.max(avatarSize * 0.34, 14);
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        bottom: -2,
+        right: -2,
+        width: badgeSize,
+        height: badgeSize,
+        borderRadius: badgeSize / 2,
+        backgroundColor: 'white',
+        borderWidth: 1.5,
+        borderColor: 'white',
+        alignItems: 'center',
+        justifyContent: 'center',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.15,
+        shadowRadius: 1.5,
+        elevation: 2,
+      }}>
+      <Text style={{ fontSize: badgeSize * 0.72, lineHeight: badgeSize * 0.98 }}>
+        {getCountryFlagEmoji(country)}
+      </Text>
+    </View>
+  );
+}
+
 /** Avatar: profile image when avatar_url exists, else initials. */
 function MemberAvatar({
   booking,
@@ -193,39 +231,43 @@ function MemberAvatar({
     setImageError(true);
   }, [avatarUrl]);
 
-  if (showImage) {
-    return (
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          overflow: 'hidden',
-        }}>
-        <Image
-          source={{ uri: avatarUrl }}
-          onError={handleImageError}
-          resizeMode="cover"
+  const isSoft = variant === 'soft';
+
+  return (
+    <View style={{ width: size, height: size }}>
+      {showImage ? (
+        <View
           style={{
             width: size,
             height: size,
-          }}
-          accessibilityLabel={`${getMemberDisplayName(booking)} profile`}
-        />
-      </View>
-    );
-  }
-
-  const isSoft = variant === 'soft';
-  return (
-    <View
-      className={`items-center justify-center rounded-full${!isSoft ? (isBuyout ? ' bg-green-600' : ' bg-brand') : ''}`}
-      style={[{ width: size, height: size }, isSoft ? avatarSoftStyle : null]}>
-      <Text
-        className={`font-bold ${isSoft ? 'text-brand' : 'text-white'}`}
-        style={{ fontSize: size * 0.4 }}>
-        {initials}
-      </Text>
+            borderRadius: size / 2,
+            overflow: 'hidden',
+          }}>
+          <Image
+            source={{ uri: avatarUrl }}
+            onError={handleImageError}
+            resizeMode="cover"
+            style={{
+              width: size,
+              height: size,
+            }}
+            accessibilityLabel={`${getMemberDisplayName(booking)} profile`}
+          />
+        </View>
+      ) : (
+        <View
+          className={`items-center justify-center rounded-full${!isSoft ? (isBuyout ? ' bg-green-600' : ' bg-brand') : ''}`}
+          style={[{ width: size, height: size }, isSoft ? avatarSoftStyle : null]}>
+          <Text
+            className={`font-bold ${isSoft ? 'text-brand' : 'text-white'}`}
+            style={{ fontSize: size * 0.4 }}>
+            {initials}
+          </Text>
+        </View>
+      )}
+      {booking.member && (
+        <CountryFlagBadge country={booking.member.most_connected_country} avatarSize={size} />
+      )}
     </View>
   );
 }

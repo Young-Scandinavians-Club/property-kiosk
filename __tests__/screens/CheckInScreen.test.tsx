@@ -72,7 +72,7 @@ const mockBooking = {
     id: 'm1',
     first_name: 'Jane',
     last_name: 'Smith',
-    email: 'jane@example.com',
+    most_connected_country: 'SE',
   },
   rooms: [{ id: 'r1', name: 'Cabin A' }],
   guests: [
@@ -93,13 +93,13 @@ describe('CheckInScreen', () => {
   });
 
   it('renders the Check in title when navigated from landing', async () => {
-    renderCheckIn();
+    await renderCheckIn();
     fireEvent.press(screen.getByText('Check in to cabin'));
     expect(await screen.findByText('Check in')).toBeTruthy();
   });
 
   it('renders the search step with last name input and search button', async () => {
-    renderCheckIn();
+    await renderCheckIn();
     fireEvent.press(screen.getByText('Check in to cabin'));
 
     expect(await screen.findByPlaceholderText('e.g. Smith')).toBeTruthy();
@@ -110,7 +110,7 @@ describe('CheckInScreen', () => {
   });
 
   it('renders the breadcrumb timeline with all steps', async () => {
-    renderCheckIn();
+    await renderCheckIn();
     fireEvent.press(screen.getByText('Check in to cabin'));
 
     expect(await screen.findByText('Search')).toBeTruthy();
@@ -121,13 +121,13 @@ describe('CheckInScreen', () => {
   });
 
   it('renders the back button with correct accessibility', async () => {
-    renderCheckIn();
+    await renderCheckIn();
     fireEvent.press(screen.getByText('Check in to cabin'));
     expect(await screen.findByLabelText('Go back')).toBeTruthy();
   });
 
   it('navigates back when back button is pressed', async () => {
-    renderCheckIn();
+    await renderCheckIn();
     fireEvent.press(screen.getByText('Check in to cabin'));
     expect(await screen.findByPlaceholderText('e.g. Smith')).toBeTruthy();
 
@@ -137,7 +137,7 @@ describe('CheckInScreen', () => {
   });
 
   it('shows error when searching with empty last name', async () => {
-    renderCheckIn();
+    await renderCheckIn();
     fireEvent.press(screen.getByText('Check in to cabin'));
     fireEvent.press(await screen.findByText('Search Reservation'));
 
@@ -148,7 +148,7 @@ describe('CheckInScreen', () => {
   it('shows results when search finds matching bookings', async () => {
     mockBookingsLookup.mockResolvedValue({ data: [mockBooking] });
 
-    renderCheckIn();
+    await renderCheckIn();
     fireEvent.press(screen.getByText('Check in to cabin'));
     fireEvent.changeText(screen.getByPlaceholderText('e.g. Smith'), 'Smith');
     fireEvent.press(screen.getByText('Search Reservation'));
@@ -163,10 +163,29 @@ describe('CheckInScreen', () => {
     expect(screen.getByText('Select your stay:')).toBeTruthy();
   });
 
+  it('shows results and confirm step for a booking with no linked member', async () => {
+    const unlinkedBooking = { ...mockBooking, member: null };
+    mockBookingsLookup.mockResolvedValue({ data: [unlinkedBooking] });
+
+    await renderCheckIn();
+    fireEvent.press(screen.getByText('Check in to cabin'));
+    fireEvent.changeText(screen.getByPlaceholderText('e.g. Smith'), 'Smith');
+    fireEvent.press(screen.getByText('Search Reservation'));
+
+    expect(await screen.findByText('Unknown')).toBeTruthy();
+
+    fireEvent.press(screen.getByText('Unknown'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Does this look correct?')).toBeTruthy();
+    });
+    expect(screen.getByText('Primary Guest')).toBeTruthy();
+  });
+
   it('shows error when no reservations found', async () => {
     mockBookingsLookup.mockResolvedValue({ data: [] });
 
-    renderCheckIn();
+    await renderCheckIn();
     fireEvent.press(screen.getByText('Check in to cabin'));
     fireEvent.changeText(screen.getByPlaceholderText('e.g. Smith'), 'Nobody');
     fireEvent.press(screen.getByText('Search Reservation'));
@@ -183,7 +202,7 @@ describe('CheckInScreen', () => {
   it('allows going back to search from results', async () => {
     mockBookingsLookup.mockResolvedValue({ data: [mockBooking] });
 
-    renderCheckIn();
+    await renderCheckIn();
     fireEvent.press(screen.getByText('Check in to cabin'));
     fireEvent.changeText(screen.getByPlaceholderText('e.g. Smith'), 'Smith');
     fireEvent.press(screen.getByText('Search Reservation'));
@@ -203,7 +222,7 @@ describe('CheckInScreen', () => {
   it('shows confirm step with booking details', async () => {
     mockBookingsLookup.mockResolvedValue({ data: [mockBooking] });
 
-    renderCheckIn();
+    await renderCheckIn();
     fireEvent.press(screen.getByText('Check in to cabin'));
     fireEvent.changeText(screen.getByPlaceholderText('e.g. Smith'), 'Smith');
     fireEvent.press(screen.getByText('Search Reservation'));
@@ -226,7 +245,7 @@ describe('CheckInScreen', () => {
   it('shows vehicles step after confirming', async () => {
     mockBookingsLookup.mockResolvedValue({ data: [mockBooking] });
 
-    renderCheckIn();
+    await renderCheckIn();
     fireEvent.press(screen.getByText('Check in to cabin'));
     fireEvent.changeText(screen.getByPlaceholderText('e.g. Smith'), 'Smith');
     fireEvent.press(screen.getByText('Search Reservation'));
@@ -259,7 +278,7 @@ describe('CheckInScreen', () => {
   it('disables Complete Check-In until rules are agreed', async () => {
     mockBookingsLookup.mockResolvedValue({ data: [mockBooking] });
 
-    renderCheckIn();
+    await renderCheckIn();
     fireEvent.press(screen.getByText('Check in to cabin'));
     fireEvent.changeText(screen.getByPlaceholderText('e.g. Smith'), 'Smith');
     fireEvent.press(screen.getByText('Search Reservation'));
@@ -284,7 +303,7 @@ describe('CheckInScreen', () => {
       data: { id: 'ci1', checked_in_at: new Date().toISOString() },
     });
 
-    renderCheckIn();
+    await renderCheckIn();
     fireEvent.press(screen.getByText('Check in to cabin'));
     fireEvent.changeText(screen.getByPlaceholderText('e.g. Smith'), 'Smith');
     fireEvent.press(screen.getByText('Search Reservation'));
@@ -328,7 +347,7 @@ describe('CheckInScreen', () => {
   it('allows adding and removing vehicles', async () => {
     mockBookingsLookup.mockResolvedValue({ data: [mockBooking] });
 
-    renderCheckIn();
+    await renderCheckIn();
     fireEvent.press(screen.getByText('Check in to cabin'));
     fireEvent.changeText(screen.getByPlaceholderText('e.g. Smith'), 'Smith');
     fireEvent.press(screen.getByText('Search Reservation'));

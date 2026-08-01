@@ -77,13 +77,9 @@ export function EventQRScreen() {
         {/* Hero image */}
         <View style={styles.hero}>
           {coverUrl ? (
-            <Image
-              source={{ uri: coverUrl }}
-              style={StyleSheet.absoluteFillObject}
-              resizeMode="cover"
-            />
+            <Image source={{ uri: coverUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
           ) : (
-            <View style={[StyleSheet.absoluteFillObject, styles.heroFallback]} />
+            <View style={[StyleSheet.absoluteFill, styles.heroFallback]} />
           )}
           {/* Bottom fade */}
           <View style={styles.heroGradient} />

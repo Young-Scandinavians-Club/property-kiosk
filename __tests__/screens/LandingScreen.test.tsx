@@ -61,20 +61,20 @@ function renderLanding() {
 }
 
 describe('LandingScreen', () => {
-  it('renders the YSC logo with accessibility label', () => {
-    renderLanding();
+  it('renders the YSC logo with accessibility label', async () => {
+    await renderLanding();
     expect(screen.getByLabelText('Young Scandinavians Club logo')).toBeTruthy();
   });
 
-  it('renders all three action buttons', () => {
-    renderLanding();
+  it('renders all three action buttons', async () => {
+    await renderLanding();
     expect(screen.getByText('Check in to cabin')).toBeTruthy();
     expect(screen.getByText('Rules & cabin info')).toBeTruthy();
     expect(screen.getByText(/Who I.m staying with/)).toBeTruthy();
   });
 
   it('navigates to Check in screen when Check in button is pressed', async () => {
-    renderLanding();
+    await renderLanding();
     fireEvent.press(screen.getByText('Check in to cabin'));
     expect(await screen.findByText('Check in')).toBeTruthy();
     expect(
@@ -83,14 +83,14 @@ describe('LandingScreen', () => {
   });
 
   it('navigates to Rules & info screen when Rules & cabin info button is pressed', async () => {
-    renderLanding();
+    await renderLanding();
     fireEvent.press(screen.getByText('Rules & cabin info'));
     expect(await screen.findByText('Rules & info')).toBeTruthy();
     expect(screen.getByText('Overview')).toBeTruthy();
   });
 
   it('navigates to Group screen when Group button is pressed', async () => {
-    renderLanding();
+    await renderLanding();
     fireEvent.press(screen.getByText(/Who I.m staying with/));
     expect(await screen.findByText(/Who I.m staying with/)).toBeTruthy();
     expect(screen.getByText('Full Buyout')).toBeTruthy();

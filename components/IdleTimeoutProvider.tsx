@@ -19,15 +19,12 @@ type Props = {
 };
 
 export function IdleTimeoutProvider({ children, navigationRef }: Props) {
-  log('RENDER', 'component rendering', {
-    countdownSecondsInitial: 'see useState below',
-    navRefReady: !!navigationRef.current,
-  });
-
   const [countdownSeconds, setCountdownSeconds] = useState<number | null>(null);
 
   const countdownSecondsRef = useRef<number | null>(null);
-  const lastActivityRef = useRef(Date.now());
+  // Real value is set in the mount layout effect below, before first paint;
+  // the 0 here just avoids calling the impure Date.now() during render.
+  const lastActivityRef = useRef(0);
   const lastTickLogRef = useRef(0); // throttle per-tick spam
 
   const updateCountdown = useCallback((value: number | null) => {

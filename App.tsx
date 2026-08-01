@@ -5,7 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SWRConfig } from 'swr';
 
-import { setApiConfig, setSelectedProperty } from '@/api';
+import { isApiConfigured, setApiConfig, setSelectedProperty } from '@/api';
 import { AppNavigator } from '@/components/navigation/AppNavigator';
 import { ApiKeySetupScreen } from '@/components/screens/ApiKeySetupScreen';
 import { loadStoredApiConfig } from '@/lib/apiStorage';
@@ -18,20 +18,28 @@ type ConfigStatus = 'loading' | 'needs_setup' | 'ready';
 function AppContent() {
   const [status, setStatus] = useState<ConfigStatus>('loading');
 
-  const loadConfig = useCallback(async () => {
-    const stored = await loadStoredApiConfig();
-    if (stored) {
-      setApiConfig({ environment: stored.environment, apiKey: stored.apiKey });
-      setSelectedProperty(stored.property);
-      setStatus('ready');
-    } else {
-      setStatus('needs_setup');
-    }
-  }, []);
-
   useEffect(() => {
-    loadConfig();
-  }, [loadConfig]);
+    let cancelled = false;
+
+    loadStoredApiConfig().then((stored) => {
+      if (cancelled) return;
+      if (stored) {
+        setApiConfig({ environment: stored.environment, apiKey: stored.apiKey });
+        setSelectedProperty(stored.property);
+        setStatus('ready');
+      } else if (isApiConfigured()) {
+        // EXPO_PUBLIC_KIOSK_API_KEY / EXPO_PUBLIC_API_ENVIRONMENT set (dev workflow);
+        // getApiConfig() picks these up lazily, so no explicit setApiConfig() call needed.
+        setStatus('ready');
+      } else {
+        setStatus('needs_setup');
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleConfigured = useCallback(() => setStatus('ready'), []);
 
