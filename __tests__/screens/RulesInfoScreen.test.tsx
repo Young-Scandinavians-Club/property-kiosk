@@ -107,7 +107,7 @@ describe('RulesInfoScreen', () => {
   });
 
   describe('loading state', () => {
-    it('shows skeleton when loading', () => {
+    it('shows skeleton when loading', async () => {
       (usePropertyInfo as jest.Mock).mockReturnValue({
         data: undefined,
         error: null,
@@ -115,7 +115,7 @@ describe('RulesInfoScreen', () => {
         mutate: jest.fn(),
       });
 
-      render(
+      await render(
         <NavigationContainer>
           <Stack.Navigator initialRouteName="RulesInfo" screenOptions={{ headerShown: false }}>
             <Stack.Screen name="RulesInfo" component={RulesInfoScreen} />
@@ -129,7 +129,7 @@ describe('RulesInfoScreen', () => {
   });
 
   describe('error state', () => {
-    it('shows error message when API fails', () => {
+    it('shows error message when API fails', async () => {
       (usePropertyInfo as jest.Mock).mockReturnValue({
         data: undefined,
         error: new Error('Network request failed'),
@@ -137,7 +137,7 @@ describe('RulesInfoScreen', () => {
         mutate: jest.fn(),
       });
 
-      render(
+      await render(
         <NavigationContainer>
           <Stack.Navigator initialRouteName="RulesInfo" screenOptions={{ headerShown: false }}>
             <Stack.Screen name="RulesInfo" component={RulesInfoScreen} />
@@ -149,7 +149,7 @@ describe('RulesInfoScreen', () => {
       expect(screen.getByText('Network request failed')).toBeTruthy();
     });
 
-    it('shows generic error when error is not an Error instance', () => {
+    it('shows generic error when error is not an Error instance', async () => {
       (usePropertyInfo as jest.Mock).mockReturnValue({
         data: undefined,
         error: 'string error',
@@ -157,7 +157,7 @@ describe('RulesInfoScreen', () => {
         mutate: jest.fn(),
       });
 
-      render(
+      await render(
         <NavigationContainer>
           <Stack.Navigator initialRouteName="RulesInfo" screenOptions={{ headerShown: false }}>
             <Stack.Screen name="RulesInfo" component={RulesInfoScreen} />
@@ -171,7 +171,7 @@ describe('RulesInfoScreen', () => {
 
   describe('success state with tabs', () => {
     it('renders split view with tab navigation and content', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
 
       expect(await screen.findByText('Rules & info')).toBeTruthy();
@@ -180,7 +180,7 @@ describe('RulesInfoScreen', () => {
     });
 
     it('renders all tab nav items from API', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
 
       await screen.findByText('Welcome');
@@ -190,7 +190,7 @@ describe('RulesInfoScreen', () => {
     });
 
     it('shows first tab content by default', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
 
       await screen.findByText('TL;DR');
@@ -200,7 +200,7 @@ describe('RulesInfoScreen', () => {
     });
 
     it('switches to Pet Policy content when Pet Policy tab is pressed', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
       await screen.findByText('Welcome');
 
@@ -212,7 +212,7 @@ describe('RulesInfoScreen', () => {
     });
 
     it('switches to Parking content when Parking tab is pressed', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
       await screen.findByText('Welcome');
 
@@ -221,7 +221,7 @@ describe('RulesInfoScreen', () => {
     });
 
     it('renders markdown section content', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
       await screen.findByText('Welcome');
 
@@ -230,13 +230,13 @@ describe('RulesInfoScreen', () => {
     });
 
     it('renders back button', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
       expect(await screen.findByLabelText('Go back')).toBeTruthy();
     });
 
     it('navigates back when back button is pressed', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
       await screen.findByText('Welcome');
 
@@ -256,7 +256,7 @@ describe('RulesInfoScreen', () => {
     });
 
     it('shows Info nav and fallback content with check-in/out instructions', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
 
       await screen.findByText('Info');
@@ -281,7 +281,7 @@ describe('RulesInfoScreen', () => {
     });
 
     it('shows placeholder when tabs empty and no instructions', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
 
       await screen.findByText('Info');

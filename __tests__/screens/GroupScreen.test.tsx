@@ -56,7 +56,7 @@ const mockCalendarResponse = {
           id: 'm1',
           first_name: 'Jane',
           last_name: 'Doe',
-          email: 'jane@example.com',
+          most_connected_country: 'NO',
           avatar_url: 'https://example.com/avatar.jpg',
         },
         rooms: [{ id: 'room1', name: 'Room 1' }],
@@ -105,13 +105,13 @@ describe('GroupScreen', () => {
   });
 
   it('renders the Group screen title', async () => {
-    renderGroup();
+    await renderGroup();
     fireEvent.press(screen.getByText(/Who I.m staying with/));
     expect(await screen.findByText(/Who I.m staying with/)).toBeTruthy();
   });
 
   it('renders the calendar with Full Buyout and room rows', async () => {
-    renderGroup();
+    await renderGroup();
     fireEvent.press(screen.getByText(/Who I.m staying with/));
 
     expect(await screen.findByText('Full Buyout')).toBeTruthy();
@@ -120,20 +120,20 @@ describe('GroupScreen', () => {
   });
 
   it('renders the Room column header', async () => {
-    renderGroup();
+    await renderGroup();
     fireEvent.press(screen.getByText(/Who I.m staying with/));
 
     expect(await screen.findByText('Room')).toBeTruthy();
   });
 
   it('renders the back button with correct accessibility', async () => {
-    renderGroup();
+    await renderGroup();
     fireEvent.press(screen.getByText(/Who I.m staying with/));
     expect(await screen.findByLabelText('Go back')).toBeTruthy();
   });
 
   it('navigates back when back button is pressed', async () => {
-    renderGroup();
+    await renderGroup();
     fireEvent.press(screen.getByText(/Who I.m staying with/));
     await screen.findByText('Full Buyout');
 
@@ -142,7 +142,7 @@ describe('GroupScreen', () => {
     expect(screen.queryByText('Full Buyout')).toBeNull();
   });
 
-  it('shows loading spinner when loading', () => {
+  it('shows loading spinner when loading', async () => {
     (usePropertyInfo as jest.Mock).mockReturnValue({
       data: undefined,
       error: null,
@@ -156,7 +156,7 @@ describe('GroupScreen', () => {
       mutate: jest.fn(),
     });
 
-    render(
+    await render(
       <NavigationContainer>
         <Stack.Navigator initialRouteName="Group" screenOptions={{ headerShown: false }}>
           <Stack.Screen name="Group" component={GroupScreen} />
@@ -169,17 +169,18 @@ describe('GroupScreen', () => {
   });
 
   it('switches to List tab and shows booking details', async () => {
-    renderGroup();
+    await renderGroup();
     fireEvent.press(screen.getByText(/Who I.m staying with/));
     await screen.findByText('Full Buyout');
 
     fireEvent.press(screen.getByText('List'));
     expect(screen.getByText('Jane Doe')).toBeTruthy();
     expect(screen.getByText(/4 adults/)).toBeTruthy();
+    expect(screen.getByText('🇳🇴')).toBeTruthy();
   });
 
   it('shows vehicle info when vehicles are in check_ins', async () => {
-    renderGroup();
+    await renderGroup();
     fireEvent.press(screen.getByText(/Who I.m staying with/));
     await screen.findByText('Full Buyout');
 
@@ -188,7 +189,7 @@ describe('GroupScreen', () => {
     expect(screen.getByText(/Toyota Camry/)).toBeTruthy();
   });
 
-  it('shows error message when API fails', () => {
+  it('shows error message when API fails', async () => {
     (usePropertyInfo as jest.Mock).mockReturnValue({
       data: undefined,
       error: new Error('Network request failed'),
@@ -202,7 +203,7 @@ describe('GroupScreen', () => {
       mutate: jest.fn(),
     });
 
-    render(
+    await render(
       <NavigationContainer>
         <Stack.Navigator initialRouteName="Group" screenOptions={{ headerShown: false }}>
           <Stack.Screen name="Group" component={GroupScreen} />

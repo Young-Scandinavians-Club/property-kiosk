@@ -51,19 +51,19 @@ function renderKioskScreen(title: string) {
 
 describe('KioskScreen', () => {
   it('renders the title', async () => {
-    renderKioskScreen('Check in');
+    await renderKioskScreen('Check in');
     fireEvent.press(screen.getByText('Check in to cabin'));
     expect(await screen.findByText('Check in')).toBeTruthy();
   });
 
   it('renders the back button with accessibility label', async () => {
-    renderKioskScreen('My Screen');
+    await renderKioskScreen('My Screen');
     fireEvent.press(screen.getByText('Check in to cabin'));
     expect(await screen.findByLabelText('Go back')).toBeTruthy();
   });
 
   it('navigates back when back button is pressed', async () => {
-    renderKioskScreen('Check in');
+    await renderKioskScreen('Check in');
     fireEvent.press(screen.getByText('Check in to cabin'));
     await screen.findByLabelText('Go back');
 
@@ -74,7 +74,7 @@ describe('KioskScreen', () => {
   it('renders children content', async () => {
     const ChildContent = () => <Text>Custom child content</Text>;
 
-    render(
+    await render(
       <NavigationContainer>
         <Stack.Navigator screenOptions={{ headerShown: false }}>
           <Stack.Screen name="Landing" component={LandingScreen} />

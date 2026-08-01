@@ -27,7 +27,7 @@ const mockBooking = {
     id: 'm1',
     first_name: 'Jane',
     last_name: 'Smith',
-    email: 'jane@example.com',
+    most_connected_country: 'SE',
   },
   rooms: [{ id: 'r1', name: 'Cabin A' }],
   guests: [
@@ -48,8 +48,8 @@ describe('useCheckIn', () => {
   });
 
   describe('initial state', () => {
-    it('starts on search step with empty form', () => {
-      const { result } = renderHook(() => useCheckIn());
+    it('starts on search step with empty form', async () => {
+      const { result } = await renderHook(() => useCheckIn());
 
       expect(result.current.state.step).toBe('search');
       expect(result.current.state.lastName).toBe('');
@@ -71,7 +71,7 @@ describe('useCheckIn', () => {
 
   describe('handleSearch', () => {
     it('sets error when lastName is empty', async () => {
-      const { result } = renderHook(() => useCheckIn());
+      const { result } = await renderHook(() => useCheckIn());
 
       await act(async () => {
         result.current.actions.handleSearch();
@@ -82,7 +82,7 @@ describe('useCheckIn', () => {
     });
 
     it('sets error when lastName is only whitespace', async () => {
-      const { result } = renderHook(() => useCheckIn());
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.setLastName('   ');
@@ -98,7 +98,7 @@ describe('useCheckIn', () => {
 
     it('calls API and transitions to results when bookings found', async () => {
       mockBookingsLookup.mockResolvedValue({ data: [mockBooking] });
-      const { result } = renderHook(() => useCheckIn());
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.setLastName('Smith');
@@ -113,7 +113,7 @@ describe('useCheckIn', () => {
       );
       expect(result.current.state.step).toBe('results');
       expect(result.current.state.bookings).toHaveLength(1);
-      expect(result.current.state.bookings[0]?.member.last_name).toBe('Smith');
+      expect(result.current.state.bookings[0]?.member?.last_name).toBe('Smith');
     });
 
     it('filters out already checked-in bookings', async () => {
@@ -121,7 +121,7 @@ describe('useCheckIn', () => {
       mockBookingsLookup.mockResolvedValue({
         data: [mockBooking, checkedInBooking],
       });
-      const { result } = renderHook(() => useCheckIn());
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.setLastName('Smith');
@@ -137,7 +137,7 @@ describe('useCheckIn', () => {
 
     it('sets error when no eligible bookings found', async () => {
       mockBookingsLookup.mockResolvedValue({ data: [] });
-      const { result } = renderHook(() => useCheckIn());
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.setLastName('Nobody');
@@ -153,7 +153,7 @@ describe('useCheckIn', () => {
 
     it('sets error on API failure', async () => {
       mockBookingsLookup.mockRejectedValue(new Error('Network error'));
-      const { result } = renderHook(() => useCheckIn());
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.setLastName('Smith');
@@ -170,7 +170,7 @@ describe('useCheckIn', () => {
   describe('handleSelectBooking', () => {
     it('transitions to confirm step with selected booking', async () => {
       mockBookingsLookup.mockResolvedValue({ data: [mockBooking] });
-      const { result } = renderHook(() => useCheckIn());
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.setLastName('Smith');
@@ -191,7 +191,7 @@ describe('useCheckIn', () => {
   describe('handleConfirmDetails', () => {
     it('transitions to vehicles step', async () => {
       mockBookingsLookup.mockResolvedValue({ data: [mockBooking] });
-      const { result } = renderHook(() => useCheckIn());
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.setLastName('Smith');
@@ -213,8 +213,8 @@ describe('useCheckIn', () => {
   });
 
   describe('handleAddVehicle', () => {
-    it('adds a new empty vehicle', () => {
-      const { result } = renderHook(() => useCheckIn());
+    it('adds a new empty vehicle', async () => {
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.handleAddVehicle();
@@ -230,8 +230,8 @@ describe('useCheckIn', () => {
   });
 
   describe('handleVehicleChange', () => {
-    it('updates vehicle type', () => {
-      const { result } = renderHook(() => useCheckIn());
+    it('updates vehicle type', async () => {
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.handleVehicleChange(0, 'type', 'Sedan');
@@ -240,8 +240,8 @@ describe('useCheckIn', () => {
       expect(result.current.state.vehicles[0]?.type).toBe('Sedan');
     });
 
-    it('updates vehicle color', () => {
-      const { result } = renderHook(() => useCheckIn());
+    it('updates vehicle color', async () => {
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.handleVehicleChange(0, 'color', 'Blue');
@@ -250,8 +250,8 @@ describe('useCheckIn', () => {
       expect(result.current.state.vehicles[0]?.color).toBe('Blue');
     });
 
-    it('updates vehicle make', () => {
-      const { result } = renderHook(() => useCheckIn());
+    it('updates vehicle make', async () => {
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.handleVehicleChange(0, 'make', 'Subaru Outback');
@@ -262,8 +262,8 @@ describe('useCheckIn', () => {
   });
 
   describe('handleRemoveVehicle', () => {
-    it('does not remove when only one vehicle', () => {
-      const { result } = renderHook(() => useCheckIn());
+    it('does not remove when only one vehicle', async () => {
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.handleRemoveVehicle(0);
@@ -272,8 +272,8 @@ describe('useCheckIn', () => {
       expect(result.current.state.vehicles).toHaveLength(1);
     });
 
-    it('removes vehicle when multiple exist', () => {
-      const { result } = renderHook(() => useCheckIn());
+    it('removes vehicle when multiple exist', async () => {
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.handleAddVehicle();
@@ -293,7 +293,7 @@ describe('useCheckIn', () => {
   describe('handleSubmit', () => {
     it('sets error when rules not agreed', async () => {
       mockBookingsLookup.mockResolvedValue({ data: [mockBooking] });
-      const { result } = renderHook(() => useCheckIn());
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.setLastName('Smith');
@@ -323,7 +323,7 @@ describe('useCheckIn', () => {
       mockCheckIn.mockResolvedValue({
         data: { id: 'ci1', checked_in_at: new Date().toISOString() },
       });
-      const { result } = renderHook(() => useCheckIn());
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.setLastName('Smith');
@@ -359,7 +359,7 @@ describe('useCheckIn', () => {
       mockCheckIn.mockResolvedValue({
         data: { id: 'ci1', checked_in_at: new Date().toISOString() },
       });
-      const { result } = renderHook(() => useCheckIn());
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.setLastName('Smith');
@@ -399,7 +399,7 @@ describe('useCheckIn', () => {
     it('sets error on checkIn API failure', async () => {
       mockBookingsLookup.mockResolvedValue({ data: [mockBooking] });
       mockCheckIn.mockRejectedValue(new Error('Server error'));
-      const { result } = renderHook(() => useCheckIn());
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.setLastName('Smith');
@@ -429,7 +429,7 @@ describe('useCheckIn', () => {
   describe('handleStartOver', () => {
     it('resets all state to initial values', async () => {
       mockBookingsLookup.mockResolvedValue({ data: [mockBooking] });
-      const { result } = renderHook(() => useCheckIn());
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.setLastName('Smith');
@@ -465,7 +465,7 @@ describe('useCheckIn', () => {
   describe('setStep', () => {
     it('allows navigating back to search from results', async () => {
       mockBookingsLookup.mockResolvedValue({ data: [mockBooking] });
-      const { result } = renderHook(() => useCheckIn());
+      const { result } = await renderHook(() => useCheckIn());
 
       act(() => {
         result.current.actions.setLastName('Smith');

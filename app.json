@@ -9,7 +9,7 @@
     "experiments": {
       "tsconfigPaths": true
     },
-    "plugins": [],
+    "plugins": ["expo-secure-store", "expo-status-bar"],
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",

@@ -114,16 +114,12 @@ function EventCard({ event, onPress }: { event: Event; onPress: () => void }) {
       style={styles.eventCard}
       className="overflow-hidden rounded-2xl shadow-md active:opacity-90">
       {coverUrl ? (
-        <Image
-          source={{ uri: coverUrl }}
-          style={StyleSheet.absoluteFillObject}
-          resizeMode="cover"
-        />
+        <Image source={{ uri: coverUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       ) : (
-        <View style={[StyleSheet.absoluteFillObject, styles.eventCardFallback]} />
+        <View style={[StyleSheet.absoluteFill, styles.eventCardFallback]} />
       )}
 
-      <View style={[StyleSheet.absoluteFillObject, styles.eventCardScrim]} />
+      <View style={[StyleSheet.absoluteFill, styles.eventCardScrim]} />
       <View style={styles.eventCardGradient} />
 
       <View style={styles.eventCardContent}>

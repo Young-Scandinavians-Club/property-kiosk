@@ -10,7 +10,14 @@ type SkeletonProps = {
 };
 
 export function Skeleton({ width = '100%', height = 16, borderRadius = 6 }: SkeletonProps) {
-  const opacity = useRef(new Animated.Value(0.4)).current;
+  // Lazy ref init to create the Animated.Value exactly once, per React's own
+  // documented pattern: https://react.dev/reference/react/useRef#avoiding-recreating-the-ref-contents
+  const opacityRef = useRef<Animated.Value | null>(null);
+  if (opacityRef.current === null) {
+    opacityRef.current = new Animated.Value(0.4);
+  }
+  // eslint-disable-next-line react-hooks/refs -- reading back the value we just lazily set is safe
+  const opacity = opacityRef.current;
 
   useEffect(() => {
     const animation = Animated.loop(
