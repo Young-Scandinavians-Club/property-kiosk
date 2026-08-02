@@ -29,6 +29,15 @@ if [[ ! -d node_modules ]]; then
   npm install
 fi
 
+# ios/ is gitignored and regenerated on demand (managed workflow — nothing in
+# it should be hand-edited). Regenerating on every run guarantees it always
+# matches whatever's actually in node_modules; otherwise a leftover project
+# from before a dependency bump can reference symbols that no longer exist
+# in the currently installed native packages, failing the build with a
+# confusing compiler error instead of an obvious "stale project" message.
+echo "==> Regenerating native iOS project (expo prebuild --clean)..."
+npx expo prebuild --clean --platform ios
+
 echo "==> Checking for an iPad simulator..."
 IPAD_DEVICE="${IOS_SIMULATOR_DEVICE:-}"
 
