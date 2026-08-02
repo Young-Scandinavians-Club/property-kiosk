@@ -189,6 +189,60 @@ describe('GroupScreen', () => {
     expect(screen.getByText(/Toyota Camry/)).toBeTruthy();
   });
 
+  it('opens the booking detail sheet when a calendar block is tapped, showing vehicles', async () => {
+    await renderGroup();
+    fireEvent.press(screen.getByText(/Who I.m staying with/));
+    await screen.findByText('Full Buyout');
+
+    fireEvent.press(screen.getByText('Jane Doe'));
+
+    expect(await screen.findByText('Registered Vehicles')).toBeTruthy();
+    expect(screen.getByText('Blue Sedan')).toBeTruthy();
+    expect(screen.getByText('Toyota Camry')).toBeTruthy();
+  });
+
+  it('opens the booking detail sheet when a list row is tapped, and closes on X', async () => {
+    await renderGroup();
+    fireEvent.press(screen.getByText(/Who I.m staying with/));
+    await screen.findByText('Full Buyout');
+    fireEvent.press(screen.getByText('List'));
+
+    // "Jane Doe"/"Registered Vehicles" already appear once in the list card
+    // itself, so assert on the sheet's own close button (the card has none)
+    // to confirm the sheet actually opened, rather than text already present.
+    fireEvent.press(screen.getAllByText('Jane Doe')[0]!);
+    expect(await screen.findByLabelText('Close')).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText('Close'));
+    expect(screen.queryByLabelText('Close')).toBeNull();
+  });
+
+  it('shows "No vehicles registered" when a booking has none', async () => {
+    (useBookingsCalendar as jest.Mock).mockReturnValue({
+      data: {
+        ...mockCalendarResponse,
+        data: {
+          '2025-03-15': [
+            {
+              ...mockCalendarResponse.data['2025-03-15']![0],
+              check_ins: [],
+            },
+          ],
+        },
+      },
+      error: null,
+      isLoading: false,
+      mutate: jest.fn(),
+    });
+
+    await renderGroup();
+    fireEvent.press(screen.getByText(/Who I.m staying with/));
+    await screen.findByText('Full Buyout');
+
+    fireEvent.press(screen.getByText('Jane Doe'));
+    expect(await screen.findByText('No vehicles registered for this stay.')).toBeTruthy();
+  });
+
   it('shows error message when API fails', async () => {
     (usePropertyInfo as jest.Mock).mockReturnValue({
       data: undefined,
