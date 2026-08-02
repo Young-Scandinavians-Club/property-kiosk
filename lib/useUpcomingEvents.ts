@@ -2,18 +2,9 @@ import useSWR from 'swr';
 
 import { api, isApiConfigured } from '@/api';
 import type { Event } from '@/api';
+import { parseDateOnly } from '@/lib/dateOnly';
 
 const MAX_UPCOMING = 5;
-
-/** Normalise a date string to a local-midnight Date so date-only strings
- *  (e.g. "2026-04-01") are not accidentally shifted into the past by UTC offset. */
-function toLocalDate(dateStr: string): Date {
-  // If the string already carries a time+timezone component, use it as-is.
-  if (dateStr.includes('T')) return new Date(dateStr);
-  // "YYYY-MM-DD" → parse as local midnight to avoid UTC offset issues
-  const [year, month, day] = dateStr.split('-').map(Number);
-  return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
-}
 
 const RETRY_INTERVAL_MS = 15_000;
 
@@ -37,8 +28,10 @@ export function useUpcomingEvents() {
 
   const upcoming = data
     ? [...data]
-        .filter((e) => e.start_date != null && toLocalDate(e.start_date) >= now)
-        .sort((a, b) => toLocalDate(a.start_date!).getTime() - toLocalDate(b.start_date!).getTime())
+        .filter((e) => e.start_date != null && parseDateOnly(e.start_date) >= now)
+        .sort(
+          (a, b) => parseDateOnly(a.start_date!).getTime() - parseDateOnly(b.start_date!).getTime()
+        )
         .slice(0, MAX_UPCOMING)
     : undefined;
 
