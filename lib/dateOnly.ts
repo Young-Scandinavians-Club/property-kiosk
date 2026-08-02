@@ -39,3 +39,11 @@ export function dateOnlyRange(start: string, end: string): string[] {
   }
   return dates;
 }
+
+/** Today's date in the given IANA time zone, as "YYYY-MM-DD". Defaults to
+ *  Pacific — where both YSC properties (and their kiosks) actually are, so
+ *  "today" reflects the property's local day regardless of the device's own
+ *  timezone setting. */
+export function getTodayInTimeZone(timeZone = 'America/Los_Angeles'): string {
+  return new Date().toLocaleDateString('en-CA', { timeZone });
+}

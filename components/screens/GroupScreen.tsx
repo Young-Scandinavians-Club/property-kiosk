@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -10,15 +11,18 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { CalendarIcon, ListBulletIcon } from 'react-native-heroicons/outline';
+import { CalendarIcon, ListBulletIcon, XMarkIcon } from 'react-native-heroicons/outline';
 import { CheckCircleIcon } from 'react-native-heroicons/solid';
+import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getSelectedProperty } from '@/api';
 import type { Booking, BookingRoom } from '@/api';
 import { KioskScreen } from '@/components/screens/KioskScreen';
 import { VehicleIcon } from '@/components/VehicleIcon';
+import { formatGuestCount, getBookingVehicles, getMemberDisplayName } from '@/lib/bookingDisplay';
 import { getCountryFlagEmoji } from '@/lib/countryFlags';
-import { dateOnlyRange, parseDateOnly, toDateOnlyString } from '@/lib/dateOnly';
+import { dateOnlyRange, getTodayInTimeZone, parseDateOnly, toDateOnlyString } from '@/lib/dateOnly';
 import { resolveLocalhostForDevice } from '@/lib/deviceUrl';
 import { useBookingsCalendar } from '@/lib/useBookingsCalendar';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
@@ -28,11 +32,6 @@ const MIN_ROW_HEIGHT = 62;
 const ROW_LABEL_WIDTH = 105;
 const MIN_DAY_WIDTH = 52;
 const HEADER_HEIGHT = 40;
-
-/** Today's date in PST (America/Los_Angeles) as YYYY-MM-DD. */
-function getTodayPst(): string {
-  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
-}
 
 function formatShort(dateStr: string): string {
   const d = parseDateOnly(dateStr);
@@ -89,15 +88,6 @@ function getBookingColumns(
   const colEnd = Math.min(checkoutIdx * 2 + 2, totalDays * 2 + 1);
 
   return { colStart, colEnd, overflowLeft, overflowRight };
-}
-
-function getMemberDisplayName(booking: Booking): string {
-  const m = booking.member;
-  if (!m) return 'Unknown';
-  if (m.first_name || m.last_name) {
-    return `${m.first_name} ${m.last_name}`.trim();
-  }
-  return 'Unknown';
 }
 
 function getInitials(booking: Booking): string {
@@ -245,23 +235,130 @@ function MemberAvatar({
   );
 }
 
-/** Vehicles from check-in. API returns them nested in check_ins[].vehicles. */
-function getBookingVehicles(
-  booking: Booking
-): readonly { id: string; type: string; color: string; make: string }[] {
-  if (booking.vehicles && booking.vehicles.length > 0) {
-    return booking.vehicles;
-  }
-  return booking.check_ins?.flatMap((ci) => ci.vehicles ?? []) ?? [];
-}
+/** Bottom sheet showing a booking's guest, stay dates, and — most
+ *  importantly — their registered vehicles, so another member can find
+ *  who to ask if a car needs to move. */
+function BookingDetailSheet({
+  booking,
+  onClose,
+}: {
+  booking: Booking | null;
+  onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const vehicles = booking ? getBookingVehicles(booking) : [];
 
-function formatGuestCount(booking: Booking): string {
-  const adults = booking.guests_count ?? 0;
-  const children = booking.children_count ?? 0;
-  if (children === 0) {
-    return `${adults} adult${adults !== 1 ? 's' : ''}`;
-  }
-  return `${adults} adult${adults !== 1 ? 's' : ''}, ${children} child${children !== 1 ? 'ren' : ''}`;
+  return (
+    <Modal
+      visible={booking !== null}
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={onClose}>
+      {/* animationType="none" — the fade/slide below are driven separately so
+          the backdrop fades in while the sheet slides up, instead of both
+          moving together as one native "slide" transition. */}
+      <Animated.View entering={FadeIn.duration(200)} className="flex-1">
+        <Pressable
+          className="flex-1 justify-end bg-black/40"
+          onPress={onClose}
+          accessibilityLabel="Close booking details"
+          accessibilityRole="button">
+          {/* Swallow taps on the sheet itself so they don't fall through to the backdrop */}
+          <Pressable onPress={(e) => e.stopPropagation()}>
+            <Animated.View
+              entering={SlideInDown.duration(280).springify().damping(18)}
+              className="max-h-[92%] rounded-t-3xl bg-white p-6 shadow-lg"
+              style={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}>
+              <View className="mb-5 h-1.5 w-12 self-center rounded-full bg-zinc-200" />
+
+              {booking && (
+                <>
+                  <View className="mb-5 flex-row items-center gap-4">
+                    <MemberAvatar booking={booking} size={56} variant="soft" />
+                    <View className="flex-1">
+                      <Text className="text-xl font-bold text-zinc-900">
+                        {getMemberDisplayName(booking)}
+                      </Text>
+                      <Text className="mt-0.5 text-sm font-medium text-zinc-500">
+                        {formatDate(booking.checkin_date)} – {formatDate(booking.checkout_date)}
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={onClose}
+                      hitSlop={10}
+                      className="h-9 w-9 items-center justify-center rounded-full bg-zinc-100 active:opacity-80"
+                      accessibilityLabel="Close"
+                      accessibilityRole="button">
+                      <XMarkIcon color="#52525b" size={18} />
+                    </Pressable>
+                  </View>
+
+                  <ScrollView showsVerticalScrollIndicator={false}>
+                    <View className="gap-1 border-t border-zinc-100 pt-4">
+                      <Text className="text-base text-zinc-700">
+                        <Text className="font-semibold text-zinc-900">Guests:</Text>{' '}
+                        {formatGuestCount(booking)}
+                      </Text>
+                      {booking.rooms?.length > 0 && (
+                        <Text className="text-base text-zinc-700">
+                          <Text className="font-semibold text-zinc-900">
+                            {booking.booking_mode === 'buyout' ? 'Booking:' : 'Room:'}
+                          </Text>{' '}
+                          {booking.booking_mode === 'buyout'
+                            ? 'Full Buyout'
+                            : booking.rooms.map((r) => r.name).join(', ')}
+                        </Text>
+                      )}
+                      {booking.checked_in && (
+                        <View className="mt-1 flex-row items-center gap-1.5 self-start rounded-full border border-green-200 bg-green-50 px-3 py-1">
+                          <CheckCircleIcon color="#16a34a" size={14} />
+                          <Text className="text-xs font-bold text-green-700">Checked In</Text>
+                        </View>
+                      )}
+                    </View>
+
+                    <View className="mt-5 rounded-2xl border-2 border-brand/20 bg-brand/5 p-4">
+                      <Text className="mb-3 text-xs font-bold uppercase tracking-wide text-brand">
+                        Registered Vehicles
+                      </Text>
+                      {vehicles.length === 0 ? (
+                        <Text className="text-sm text-zinc-500">
+                          No vehicles registered for this stay.
+                        </Text>
+                      ) : (
+                        <View className="gap-2">
+                          {vehicles.map((v) => (
+                            <View
+                              key={v.id}
+                              className="flex-row items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 shadow-sm">
+                              <VehicleIcon
+                                type={v.type}
+                                size={26}
+                                color={getVehicleColorHex(v.color)}
+                              />
+                              <View className="flex-1">
+                                <Text className="text-base font-bold text-zinc-900">
+                                  {v.color || 'Unknown color'} {v.type}
+                                </Text>
+                                {v.make ? (
+                                  <Text className="text-sm text-zinc-500">{v.make}</Text>
+                                ) : null}
+                              </View>
+                            </View>
+                          ))}
+                        </View>
+                      )}
+                    </View>
+                  </ScrollView>
+                </>
+              )}
+            </Animated.View>
+          </Pressable>
+        </Pressable>
+      </Animated.View>
+    </Modal>
+  );
 }
 
 /** Approximate space taken by KioskScreen header and padding. */
@@ -284,6 +381,7 @@ function CalendarView({
   screenWidth,
   screenHeight: _screenHeight,
   topInsetExtra: _topInsetExtra = 0,
+  onSelectBooking,
 }: {
   bookings: Booking[];
   rooms: readonly BookingRoom[];
@@ -293,6 +391,7 @@ function CalendarView({
   screenWidth: number;
   screenHeight: number;
   topInsetExtra?: number;
+  onSelectBooking: (booking: Booking) => void;
 }) {
   const rows = useMemo(
     () => [
@@ -307,7 +406,7 @@ function CalendarView({
   const gridWidth = totalDays * dayWidth;
   const rowHeight = MIN_ROW_HEIGHT;
   const halfDayWidth = dayWidth / 2;
-  const todayPst = getTodayPst();
+  const todayPst = getTodayInTimeZone();
 
   const tableWidth = Math.max(ROW_LABEL_WIDTH + gridWidth, contentWidth);
 
@@ -439,8 +538,11 @@ function CalendarView({
                         : Math.max(blockWidth - 12, 20);
 
                       return (
-                        <View
+                        <Pressable
                           key={booking.id}
+                          onPress={() => onSelectBooking(booking)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${getMemberDisplayName(booking)}, view booking details`}
                           style={{
                             position: 'absolute',
                             left: overflowLeft ? left - 2 : left,
@@ -490,10 +592,7 @@ function CalendarView({
                                   {getMemberDisplayName(booking)}
                                 </Text>
                                 {booking.checked_in && (
-                                  <CheckCircleIcon
-                                    color={isBuyout ? '#16a34a' : '#0284c7'}
-                                    size={13}
-                                  />
+                                  <CheckCircleIcon color="#16a34a" size={13} />
                                 )}
                               </View>
                               {rawWidth > 110 && (
@@ -523,7 +622,7 @@ function CalendarView({
                               </Text>
                             </View>
                           )}
-                        </View>
+                        </Pressable>
                       );
                     })}
                 </View>
@@ -540,9 +639,19 @@ function CalendarView({
 // List View
 // -----------------------------------------------------------------------------
 
-function BookingListCard({ booking }: { booking: Booking }) {
+function BookingListCard({
+  booking,
+  onPress,
+}: {
+  booking: Booking;
+  onPress: (booking: Booking) => void;
+}) {
   return (
-    <View className="mb-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+    <Pressable
+      onPress={() => onPress(booking)}
+      accessibilityRole="button"
+      accessibilityLabel={`${getMemberDisplayName(booking)}, view booking details`}
+      className="mb-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm active:bg-zinc-50">
       {/* Header: Avatar & Name */}
       <View className="flex-row items-center justify-between gap-4">
         <View className="flex-1 flex-row items-center gap-3">
@@ -604,11 +713,17 @@ function BookingListCard({ booking }: { booking: Booking }) {
           </View>
         )}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
-function BookingListView({ bookings }: { bookings: Booking[] }) {
+function BookingListView({
+  bookings,
+  onSelectBooking,
+}: {
+  bookings: Booking[];
+  onSelectBooking: (booking: Booking) => void;
+}) {
   const sortedBookings = useMemo(() => {
     return [...bookings].sort((a, b) => {
       const d1 = parseDateOnly(a.checkin_date).getTime();
@@ -631,7 +746,9 @@ function BookingListView({ bookings }: { bookings: Booking[] }) {
           <Text className="text-lg font-medium text-zinc-500">No reservations in this period.</Text>
         </View>
       ) : (
-        sortedBookings.map((booking) => <BookingListCard key={booking.id} booking={booking} />)
+        sortedBookings.map((booking) => (
+          <BookingListCard key={booking.id} booking={booking} onPress={onSelectBooking} />
+        ))
       )}
     </ScrollView>
   );
@@ -644,6 +761,7 @@ function BookingListView({ bookings }: { bookings: Booking[] }) {
 export function GroupScreen() {
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const [selectedTabId, setSelectedTabId] = useState<TabId>('calendar');
+  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const property = getSelectedProperty();
   const {
     data: info,
@@ -799,15 +917,17 @@ export function GroupScreen() {
                 screenWidth={screenWidth}
                 screenHeight={screenHeight}
                 topInsetExtra={TAB_BAR_HEIGHT + 44}
+                onSelectBooking={setSelectedBooking}
               />
             </View>
           ) : (
             <View className="w-full max-w-4xl flex-1 self-center">
-              <BookingListView bookings={allBookings} />
+              <BookingListView bookings={allBookings} onSelectBooking={setSelectedBooking} />
             </View>
           )}
         </View>
       </View>
+      <BookingDetailSheet booking={selectedBooking} onClose={() => setSelectedBooking(null)} />
     </KioskScreen>
   );
 }
