@@ -28,6 +28,7 @@ import { KioskScreen } from '@/components/screens/KioskScreen';
 import { VehicleIcon } from '@/components/VehicleIcon';
 import { useCheckIn } from '@/hooks/useCheckIn';
 import type { Step, VehicleForm } from '@/hooks/useCheckIn';
+import { parseDateOnly } from '@/lib/dateOnly';
 
 const VEHICLE_TYPES: { value: string; label: string }[] = [
   { value: 'Sedan', label: 'Sedan' },
@@ -143,7 +144,7 @@ function CheckInBreadcrumb({ currentStep }: { currentStep: Step }) {
 }
 
 function formatDate(iso: string): string {
-  const d = new Date(iso);
+  const d = parseDateOnly(iso);
   return d.toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'short',

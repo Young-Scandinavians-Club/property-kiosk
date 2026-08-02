@@ -18,6 +18,7 @@ import type { Booking, BookingRoom } from '@/api';
 import { KioskScreen } from '@/components/screens/KioskScreen';
 import { VehicleIcon } from '@/components/VehicleIcon';
 import { getCountryFlagEmoji } from '@/lib/countryFlags';
+import { dateOnlyRange, parseDateOnly, toDateOnlyString } from '@/lib/dateOnly';
 import { resolveLocalhostForDevice } from '@/lib/deviceUrl';
 import { useBookingsCalendar } from '@/lib/useBookingsCalendar';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
@@ -34,35 +35,24 @@ function getTodayPst(): string {
 }
 
 function formatShort(dateStr: string): string {
-  const d = new Date(dateStr);
+  const d = parseDateOnly(dateStr);
   return `${d.toLocaleDateString('en-US', { weekday: 'short' })}\n${d.getMonth() + 1}/${d.getDate()}`;
 }
 
 function formatShortDateRange(checkin: string, checkout: string): string {
-  const d1 = new Date(checkin);
-  const d2 = new Date(checkout);
+  const d1 = parseDateOnly(checkin);
+  const d2 = parseDateOnly(checkout);
   return `${d1.getMonth() + 1}/${d1.getDate()}–${d2.getMonth() + 1}/${d2.getDate()}`;
 }
 
 function formatDate(iso: string): string {
-  const d = new Date(iso);
+  const d = parseDateOnly(iso);
   return d.toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
     year: 'numeric',
   });
-}
-
-function generateDateRange(start: string, end: string): string[] {
-  const dates: string[] = [];
-  const d = new Date(start);
-  const endD = new Date(end);
-  while (d <= endD) {
-    dates.push(d.toISOString().slice(0, 10));
-    d.setDate(d.getDate() + 1);
-  }
-  return dates;
 }
 
 function getBookingRow(booking: Booking, rooms: readonly BookingRoom[]): number {
@@ -80,9 +70,9 @@ function getBookingColumns(
   startDate: Date,
   totalDays: number
 ): { colStart: number; colEnd: number; overflowLeft: boolean; overflowRight: boolean } | null {
-  const checkin = new Date(booking.checkin_date);
-  const checkout = new Date(booking.checkout_date);
-  const dayIndex = (d: Date) => Math.floor((d.getTime() - startDate.getTime()) / 86400000);
+  const checkin = parseDateOnly(booking.checkin_date);
+  const checkout = parseDateOnly(booking.checkout_date);
+  const dayIndex = (d: Date) => Math.round((d.getTime() - startDate.getTime()) / 86400000);
 
   const rawCheckinIdx = dayIndex(checkin);
   const rawCheckoutIdx = dayIndex(checkout);
@@ -621,8 +611,8 @@ function BookingListCard({ booking }: { booking: Booking }) {
 function BookingListView({ bookings }: { bookings: Booking[] }) {
   const sortedBookings = useMemo(() => {
     return [...bookings].sort((a, b) => {
-      const d1 = new Date(a.checkin_date).getTime();
-      const d2 = new Date(b.checkin_date).getTime();
+      const d1 = parseDateOnly(a.checkin_date).getTime();
+      const d2 = parseDateOnly(b.checkin_date).getTime();
       if (d1 !== d2) return d1 - d2;
       return a.reference_id.localeCompare(b.reference_id);
     });
@@ -669,8 +659,8 @@ export function GroupScreen() {
     const end = new Date(today);
     end.setDate(end.getDate() + 7);
     return {
-      startDate: start.toISOString().slice(0, 10),
-      endDate: end.toISOString().slice(0, 10),
+      startDate: toDateOnlyString(start),
+      endDate: toDateOnlyString(end),
     };
   }, []);
 
@@ -683,7 +673,7 @@ export function GroupScreen() {
 
   const rooms = useMemo(() => info?.rooms ?? [], [info?.rooms]);
   const dates = useMemo(
-    () => (calendar ? generateDateRange(calendar.start_date, calendar.end_date) : []),
+    () => (calendar ? dateOnlyRange(calendar.start_date, calendar.end_date) : []),
     [calendar]
   );
   const totalDays = dates.length;
@@ -698,7 +688,7 @@ export function GroupScreen() {
   }, [calendar]);
 
   const startDateObj = useMemo(
-    () => (calendar ? new Date(calendar.start_date) : new Date()),
+    () => (calendar ? parseDateOnly(calendar.start_date) : new Date()),
     [calendar]
   );
 
