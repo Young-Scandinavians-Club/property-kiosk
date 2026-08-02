@@ -13,6 +13,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { getApiConfig } from '@/api';
 import type { RootStackParamList } from '@/components/navigation/types';
+import { resolveLocalhostForDevice } from '@/lib/deviceUrl';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EventQR'>;
 
@@ -41,7 +42,9 @@ function formatEventTime(startTime: string | null): string {
 }
 
 function buildCoverUrl(path: string): string {
-  if (path.startsWith('http://') || path.startsWith('https://')) return path;
+  if (path.startsWith('http://') || path.startsWith('https://')) {
+    return resolveLocalhostForDevice(path);
+  }
   try {
     const base = getApiConfig().baseUrl.replace(/\/$/, '');
     return `${base}${path.startsWith('/') ? '' : '/'}${path}`;
