@@ -1,9 +1,11 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { ReactNode } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  type LayoutChangeEvent,
   Platform,
   Pressable,
   ScrollView,
@@ -12,7 +14,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ChevronRightIcon, MagnifyingGlassIcon } from 'react-native-heroicons/outline';
+import {
+  ChevronRightIcon,
+  ExclamationTriangleIcon,
+  MagnifyingGlassIcon,
+} from 'react-native-heroicons/outline';
 import { CheckCircleIcon as CheckCircleSolidIcon } from 'react-native-heroicons/solid';
 import Animated, { FadeIn, FadeInDown, FadeInRight } from 'react-native-reanimated';
 
@@ -248,6 +254,43 @@ export function CheckInScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { state, actions } = useCheckIn();
 
+  const vehiclesScrollRef = useRef<ScrollView>(null);
+  const rulesCheckboxYRef = useRef(0);
+  const [rulesAttentionNeeded, setRulesAttentionNeeded] = useState(false);
+
+  // Don't carry a stale "you missed this" state into a later attempt (e.g.
+  // after "Check in another guest" resets the flow back to this same step).
+  // Adjusted during render, not in an effect, per
+  // https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
+  const [prevStep, setPrevStep] = useState(state.step);
+  if (state.step !== prevStep) {
+    setPrevStep(state.step);
+    if (state.step !== 'vehicles' && rulesAttentionNeeded) {
+      setRulesAttentionNeeded(false);
+    }
+  }
+
+  const handleRulesLayout = useCallback((e: LayoutChangeEvent) => {
+    rulesCheckboxYRef.current = e.nativeEvent.layout.y;
+  }, []);
+
+  const handleToggleRulesAgreed = useCallback(() => {
+    setRulesAttentionNeeded(false);
+    actions.setRulesAgreed(!state.rulesAgreed);
+  }, [actions, state.rulesAgreed]);
+
+  const handleCompleteCheckInPress = useCallback(() => {
+    if (!state.rulesAgreed) {
+      setRulesAttentionNeeded(true);
+      vehiclesScrollRef.current?.scrollTo({
+        y: Math.max(rulesCheckboxYRef.current - 24, 0),
+        animated: true,
+      });
+      return;
+    }
+    actions.handleSubmit();
+  }, [actions, state.rulesAgreed]);
+
   return (
     <KioskScreen title="Check in">
       <KeyboardAvoidingView
@@ -400,6 +443,7 @@ export function CheckInScreen() {
         {state.step === 'vehicles' && state.selectedBooking && (
           <Animated.View entering={FadeInRight.duration(300)} className="flex-1">
             <ScrollView
+              ref={vehiclesScrollRef}
               className="flex-1"
               contentContainerStyle={{ padding: 24, paddingBottom: 40 }}
               showsVerticalScrollIndicator={false}>
@@ -424,13 +468,22 @@ export function CheckInScreen() {
               </Pressable>
 
               <Pressable
-                onPress={() => actions.setRulesAgreed(!state.rulesAgreed)}
+                onPress={handleToggleRulesAgreed}
+                onLayout={handleRulesLayout}
                 className={`mt-8 flex-row items-center gap-4 rounded-2xl border-2 p-5 ${
-                  state.rulesAgreed ? 'border-brand bg-zinc-50' : 'border-zinc-200 bg-white'
+                  state.rulesAgreed
+                    ? 'border-brand bg-zinc-50'
+                    : rulesAttentionNeeded
+                      ? 'border-red-400 bg-red-50'
+                      : 'border-zinc-200 bg-white'
                 }`}>
                 <View
                   className={`h-7 w-7 items-center justify-center rounded-full border-2 ${
-                    state.rulesAgreed ? 'border-brand bg-brand' : 'border-zinc-300'
+                    state.rulesAgreed
+                      ? 'border-brand bg-brand'
+                      : rulesAttentionNeeded
+                        ? 'border-red-400'
+                        : 'border-zinc-300'
                   }`}>
                   {state.rulesAgreed ? <CheckCircleSolidIcon color="white" size={18} /> : null}
                 </View>
@@ -438,6 +491,15 @@ export function CheckInScreen() {
                   I agree to the property rules and acknowledge the checkout requirements.
                 </Text>
               </Pressable>
+
+              {rulesAttentionNeeded && !state.rulesAgreed ? (
+                <View className="mt-2 flex-row items-center gap-2 px-1">
+                  <ExclamationTriangleIcon color="#ef4444" size={16} />
+                  <Text className="text-sm font-medium text-red-500">
+                    Check the box above to continue.
+                  </Text>
+                </View>
+              ) : null}
 
               {state.submitError ? (
                 <Text className="mt-4 text-center text-sm font-medium text-red-500">
@@ -447,6 +509,11 @@ export function CheckInScreen() {
             </ScrollView>
 
             <View className="border-t border-zinc-200 bg-white p-6 shadow-sm">
+              {rulesAttentionNeeded && !state.rulesAgreed ? (
+                <Text className="mb-3 text-center text-sm font-semibold text-red-500">
+                  Please agree to the property rules above to continue.
+                </Text>
+              ) : null}
               <View className="flex-row gap-4">
                 <Pressable
                   onPress={() => actions.setStep('confirm')}
@@ -455,8 +522,8 @@ export function CheckInScreen() {
                   <Text className="text-lg font-bold text-zinc-700">Back</Text>
                 </Pressable>
                 <Pressable
-                  onPress={actions.handleSubmit}
-                  disabled={!state.rulesAgreed || state.isSubmitting}
+                  onPress={handleCompleteCheckInPress}
+                  disabled={state.isSubmitting}
                   className="flex-[2] items-center justify-center rounded-xl bg-brand py-4 active:opacity-90 disabled:opacity-50">
                   {state.isSubmitting ? (
                     <ActivityIndicator color="white" />

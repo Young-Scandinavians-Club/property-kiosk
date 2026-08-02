@@ -275,7 +275,7 @@ describe('CheckInScreen', () => {
     ).toBeTruthy();
   });
 
-  it('disables Complete Check-In until rules are agreed', async () => {
+  it('guides the user to agree to the rules instead of silently doing nothing', async () => {
     mockBookingsLookup.mockResolvedValue({ data: [mockBooking] });
 
     await renderCheckIn();
@@ -294,7 +294,24 @@ describe('CheckInScreen', () => {
       expect(screen.getByText('Complete Check-In')).toBeTruthy();
     });
 
+    // Pressing without agreeing doesn't submit — it points at what's missing.
+    fireEvent.press(screen.getByText('Complete Check-In'));
     expect(mockCheckIn).not.toHaveBeenCalled();
+    expect(screen.getByText('Please agree to the property rules above to continue.')).toBeTruthy();
+    expect(screen.getByText('Check the box above to continue.')).toBeTruthy();
+
+    // Agreeing clears the guidance and pressing again submits.
+    fireEvent.press(
+      screen.getByText('I agree to the property rules and acknowledge the checkout requirements.')
+    );
+    expect(screen.queryByText('Please agree to the property rules above to continue.')).toBeNull();
+
+    fireEvent.press(screen.getByText('Complete Check-In'));
+    await waitFor(() => {
+      expect(mockCheckIn).toHaveBeenCalledWith(
+        expect.objectContaining({ booking_ids: ['BK-ABC123'], rules_agreed: true })
+      );
+    });
   });
 
   it('allows selecting a booking and completing the full flow', async () => {
