@@ -22,6 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getApiConfig, getSelectedProperty } from '@/api';
 import type { Event } from '@/api';
 import { useNavigation } from '@/components/navigation/types';
+import { resolveLocalhostForDevice } from '@/lib/deviceUrl';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
 import { useUpcomingEvents } from '@/lib/useUpcomingEvents';
 
@@ -93,7 +94,9 @@ function formatEventTime(startTime: string | null): string {
 }
 
 function buildCoverUrl(path: string): string {
-  if (path.startsWith('http://') || path.startsWith('https://')) return path;
+  if (path.startsWith('http://') || path.startsWith('https://')) {
+    return resolveLocalhostForDevice(path);
+  }
   try {
     const base = getApiConfig().baseUrl.replace(/\/$/, '');
     return `${base}${path.startsWith('/') ? '' : '/'}${path}`;

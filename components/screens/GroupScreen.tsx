@@ -13,11 +13,12 @@ import {
 import { CalendarIcon, ListBulletIcon } from 'react-native-heroicons/outline';
 import { CheckCircleIcon } from 'react-native-heroicons/solid';
 
-import { getApiConfig, getSelectedProperty } from '@/api';
+import { getSelectedProperty } from '@/api';
 import type { Booking, BookingRoom } from '@/api';
 import { KioskScreen } from '@/components/screens/KioskScreen';
 import { VehicleIcon } from '@/components/VehicleIcon';
 import { getCountryFlagEmoji } from '@/lib/countryFlags';
+import { resolveLocalhostForDevice } from '@/lib/deviceUrl';
 import { useBookingsCalendar } from '@/lib/useBookingsCalendar';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
 import { getVehicleColorHex } from '@/lib/vehicleColors';
@@ -125,9 +126,8 @@ function getInitials(booking: Booking): string {
  *
  * Strategy:
  *  1. If the URL is a Gravatar URL with a `d=` fallback, extract the fallback
- *     and resolve it against the API base so it always works from the device.
- *  2. For any remaining `localhost` references, swap in the API host (or
- *     10.0.2.2 for the Android emulator).
+ *     so we skip the redirect chain entirely.
+ *  2. Resolve any remaining `localhost` reference for the current device.
  */
 function fixAvatarUrlForDevice(url: string | undefined): string | undefined {
   if (!url) return url;
@@ -148,24 +148,7 @@ function fixAvatarUrlForDevice(url: string | undefined): string | undefined {
     }
   }
 
-  if (!resolvedUrl.includes('localhost')) return resolvedUrl;
-
-  try {
-    const { baseUrl } = getApiConfig();
-    const apiUrl = new URL(baseUrl);
-    const imgUrl = new URL(resolvedUrl);
-    if (apiUrl.hostname !== 'localhost') {
-      imgUrl.hostname = apiUrl.hostname;
-      imgUrl.port = apiUrl.port;
-      imgUrl.protocol = apiUrl.protocol;
-    }
-    return imgUrl.toString();
-  } catch {
-    if (Platform.OS === 'android') {
-      return resolvedUrl.replace(/localhost/g, '10.0.2.2');
-    }
-  }
-  return resolvedUrl;
+  return resolveLocalhostForDevice(resolvedUrl);
 }
 
 /** Small flag badge at the avatar's bottom-right corner, matching ysc.org's
