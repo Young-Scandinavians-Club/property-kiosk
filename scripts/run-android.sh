@@ -56,6 +56,15 @@ if [[ ! -d node_modules ]]; then
   npm install
 fi
 
+# android/ is gitignored and regenerated on demand (managed workflow — nothing in
+# it should be hand-edited). Regenerating on every run guarantees it always
+# matches whatever's actually in node_modules; otherwise a leftover project
+# from before a dependency bump can reference symbols (e.g. an older
+# expo-modules-core's ReactNativeHostWrapper) that no longer exist, failing
+# the build with a confusing Kotlin "Unresolved reference" error.
+echo "==> Regenerating native Android project (expo prebuild --clean)..."
+npx expo prebuild --clean --platform android
+
 echo "==> Checking for a connected device or running emulator..."
 DEVICE_ARG=()
 if "$ADB" devices | grep -qE "(device|emulator-[0-9]+)$"; then
