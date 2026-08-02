@@ -233,7 +233,7 @@ export function RulesInfoScreen() {
               </View>
             )}
             <NavButton
-              label="Find a Car"
+              label="Whose Car?"
               icon={<TruckIcon color={isFindCarSelected ? '#ffffff' : '#475569'} size={20} />}
               isSelected={isFindCarSelected}
               onPress={() => setSelectedTabId(FIND_CAR_TAB_ID)}

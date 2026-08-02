@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -246,118 +245,120 @@ function BookingDetailSheet({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const vehicles = booking ? getBookingVehicles(booking) : [];
 
+  if (!booking) return null;
+
+  const vehicles = getBookingVehicles(booking);
+
+  // Rendered in-tree (not RN's <Modal>) and absolutely positioned over the
+  // rest of the screen. RN's <Modal> opens a separate native window on
+  // Android that isn't sized edge-to-edge like the rest of the app, which
+  // leaves a permanent gap at the bottom equal to the nav bar height — no
+  // amount of safe-area padding inside the Modal can fix that, since the
+  // window itself is the wrong size. Staying in-tree means this sheet shares
+  // the same (edge-to-edge) window as everything else, so insets.bottom
+  // below actually lines up with the true screen edge.
   return (
-    <Modal
-      visible={booking !== null}
-      transparent
-      animationType="none"
-      statusBarTranslucent
-      onRequestClose={onClose}>
-      {/* animationType="none" — the fade/slide below are driven separately so
-          the backdrop fades in while the sheet slides up, instead of both
-          moving together as one native "slide" transition. */}
-      <Animated.View entering={FadeIn.duration(200)} className="flex-1">
+    <View
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+      pointerEvents="box-none">
+      <Animated.View
+        entering={FadeIn.duration(180)}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
         <Pressable
-          className="flex-1 justify-end bg-black/40"
+          style={{ flex: 1 }}
+          className="bg-black/40"
           onPress={onClose}
           accessibilityLabel="Close booking details"
-          accessibilityRole="button">
-          {/* Swallow taps on the sheet itself so they don't fall through to the backdrop */}
-          <Pressable onPress={(e) => e.stopPropagation()}>
-            <Animated.View
-              entering={SlideInDown.duration(280).springify().damping(18)}
-              className="max-h-[92%] rounded-t-3xl bg-white p-6 shadow-lg"
-              style={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}>
-              <View className="mb-5 h-1.5 w-12 self-center rounded-full bg-zinc-200" />
+          accessibilityRole="button"
+        />
+      </Animated.View>
 
-              {booking && (
-                <>
-                  <View className="mb-5 flex-row items-center gap-4">
-                    <MemberAvatar booking={booking} size={56} variant="soft" />
-                    <View className="flex-1">
-                      <Text className="text-xl font-bold text-zinc-900">
-                        {getMemberDisplayName(booking)}
-                      </Text>
-                      <Text className="mt-0.5 text-sm font-medium text-zinc-500">
-                        {formatDate(booking.checkin_date)} – {formatDate(booking.checkout_date)}
-                      </Text>
-                    </View>
-                    <Pressable
-                      onPress={onClose}
-                      hitSlop={10}
-                      className="h-9 w-9 items-center justify-center rounded-full bg-zinc-100 active:opacity-80"
-                      accessibilityLabel="Close"
-                      accessibilityRole="button">
-                      <XMarkIcon color="#52525b" size={18} />
-                    </Pressable>
+      <Animated.View
+        entering={SlideInDown.duration(220)}
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '95%' }}>
+        {/* Swallow taps on the sheet itself so they don't fall through to the backdrop */}
+        <Pressable onPress={(e) => e.stopPropagation()}>
+          <View
+            className="rounded-t-3xl bg-white p-5 shadow-lg"
+            style={{ paddingBottom: Math.max(insets.bottom, 12) + 12 }}>
+            <View className="mb-3 h-1.5 w-12 self-center rounded-full bg-zinc-200" />
+
+            <View className="mb-3 flex-row items-center gap-3">
+              <MemberAvatar booking={booking} size={44} variant="soft" />
+              <View className="flex-1">
+                <Text className="text-lg font-bold text-zinc-900">
+                  {getMemberDisplayName(booking)}
+                </Text>
+                <Text className="text-sm font-medium text-zinc-500">
+                  {formatDate(booking.checkin_date)} – {formatDate(booking.checkout_date)}
+                </Text>
+              </View>
+              <Pressable
+                onPress={onClose}
+                hitSlop={10}
+                className="h-8 w-8 items-center justify-center rounded-full bg-zinc-100 active:opacity-80"
+                accessibilityLabel="Close"
+                accessibilityRole="button">
+                <XMarkIcon color="#52525b" size={16} />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <View className="flex-row flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-zinc-100 pt-3">
+                <Text className="text-sm text-zinc-700">
+                  <Text className="font-semibold text-zinc-900">Guests:</Text>{' '}
+                  {formatGuestCount(booking)}
+                </Text>
+                {booking.rooms?.length > 0 && (
+                  <Text className="text-sm text-zinc-700">
+                    <Text className="font-semibold text-zinc-900">
+                      {booking.booking_mode === 'buyout' ? 'Booking:' : 'Room:'}
+                    </Text>{' '}
+                    {booking.booking_mode === 'buyout'
+                      ? 'Full Buyout'
+                      : booking.rooms.map((r) => r.name).join(', ')}
+                  </Text>
+                )}
+                {booking.checked_in && (
+                  <View className="flex-row items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2.5 py-0.5">
+                    <CheckCircleIcon color="#16a34a" size={12} />
+                    <Text className="text-xs font-bold text-green-700">Checked In</Text>
                   </View>
+                )}
+              </View>
 
-                  <ScrollView showsVerticalScrollIndicator={false}>
-                    <View className="gap-1 border-t border-zinc-100 pt-4">
-                      <Text className="text-base text-zinc-700">
-                        <Text className="font-semibold text-zinc-900">Guests:</Text>{' '}
-                        {formatGuestCount(booking)}
-                      </Text>
-                      {booking.rooms?.length > 0 && (
-                        <Text className="text-base text-zinc-700">
-                          <Text className="font-semibold text-zinc-900">
-                            {booking.booking_mode === 'buyout' ? 'Booking:' : 'Room:'}
-                          </Text>{' '}
-                          {booking.booking_mode === 'buyout'
-                            ? 'Full Buyout'
-                            : booking.rooms.map((r) => r.name).join(', ')}
-                        </Text>
-                      )}
-                      {booking.checked_in && (
-                        <View className="mt-1 flex-row items-center gap-1.5 self-start rounded-full border border-green-200 bg-green-50 px-3 py-1">
-                          <CheckCircleIcon color="#16a34a" size={14} />
-                          <Text className="text-xs font-bold text-green-700">Checked In</Text>
+              <View className="mt-3 rounded-2xl border-2 border-brand/20 bg-brand/5 p-3">
+                <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-brand">
+                  Registered Vehicles
+                </Text>
+                {vehicles.length === 0 ? (
+                  <Text className="text-sm text-zinc-500">
+                    No vehicles registered for this stay.
+                  </Text>
+                ) : (
+                  <View className="gap-1.5">
+                    {vehicles.map((v) => (
+                      <View
+                        key={v.id}
+                        className="flex-row items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3 py-2 shadow-sm">
+                        <VehicleIcon type={v.type} size={22} color={getVehicleColorHex(v.color)} />
+                        <View className="flex-1">
+                          <Text className="text-sm font-bold text-zinc-900">
+                            {v.color || 'Unknown color'} {v.type}
+                          </Text>
+                          {v.make ? <Text className="text-xs text-zinc-500">{v.make}</Text> : null}
                         </View>
-                      )}
-                    </View>
-
-                    <View className="mt-5 rounded-2xl border-2 border-brand/20 bg-brand/5 p-4">
-                      <Text className="mb-3 text-xs font-bold uppercase tracking-wide text-brand">
-                        Registered Vehicles
-                      </Text>
-                      {vehicles.length === 0 ? (
-                        <Text className="text-sm text-zinc-500">
-                          No vehicles registered for this stay.
-                        </Text>
-                      ) : (
-                        <View className="gap-2">
-                          {vehicles.map((v) => (
-                            <View
-                              key={v.id}
-                              className="flex-row items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 shadow-sm">
-                              <VehicleIcon
-                                type={v.type}
-                                size={26}
-                                color={getVehicleColorHex(v.color)}
-                              />
-                              <View className="flex-1">
-                                <Text className="text-base font-bold text-zinc-900">
-                                  {v.color || 'Unknown color'} {v.type}
-                                </Text>
-                                {v.make ? (
-                                  <Text className="text-sm text-zinc-500">{v.make}</Text>
-                                ) : null}
-                              </View>
-                            </View>
-                          ))}
-                        </View>
-                      )}
-                    </View>
-                  </ScrollView>
-                </>
-              )}
-            </Animated.View>
-          </Pressable>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </View>
+            </ScrollView>
+          </View>
         </Pressable>
       </Animated.View>
-    </Modal>
+    </View>
   );
 }
 
@@ -878,57 +879,62 @@ export function GroupScreen() {
   }
 
   return (
-    <KioskScreen title="Who I'm staying with">
-      <View className="flex-1 p-4">
-        {/* iOS-Style Segmented Control */}
-        <View className="shadow-inner mb-4 flex-row self-center rounded-lg bg-zinc-200/60 p-1">
-          <Pressable
-            onPress={() => setSelectedTabId('calendar')}
-            className="flex-row items-center gap-2 rounded-md px-6 py-2.5"
-            style={selectedTabId === 'calendar' ? tabActiveStyle : undefined}>
-            <CalendarIcon size={18} color={selectedTabId === 'calendar' ? '#0f172a' : '#64748b'} />
-            <Text
-              className={`text-sm font-bold ${selectedTabId === 'calendar' ? 'text-zinc-900' : 'text-zinc-500'}`}>
-              Calendar
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setSelectedTabId('list')}
-            className="flex-row items-center gap-2 rounded-md px-6 py-2.5"
-            style={selectedTabId === 'list' ? tabActiveStyle : undefined}>
-            <ListBulletIcon size={18} color={selectedTabId === 'list' ? '#0f172a' : '#64748b'} />
-            <Text
-              className={`text-sm font-bold ${selectedTabId === 'list' ? 'text-zinc-900' : 'text-zinc-500'}`}>
-              List
-            </Text>
-          </Pressable>
-        </View>
-
-        {/* Content - full width below tabs */}
-        <View className="min-h-0 flex-1">
-          {selectedTabId === 'calendar' ? (
-            <View className="flex-1">
-              <CalendarView
-                bookings={allBookings}
-                rooms={rooms}
-                dates={dates}
-                startDateObj={startDateObj}
-                totalDays={totalDays}
-                screenWidth={screenWidth}
-                screenHeight={screenHeight}
-                topInsetExtra={TAB_BAR_HEIGHT + 44}
-                onSelectBooking={setSelectedBooking}
+    <View style={{ flex: 1 }}>
+      <KioskScreen title="Who I'm staying with">
+        <View className="flex-1 p-4">
+          {/* iOS-Style Segmented Control */}
+          <View className="shadow-inner mb-4 flex-row self-center rounded-lg bg-zinc-200/60 p-1">
+            <Pressable
+              onPress={() => setSelectedTabId('calendar')}
+              className="flex-row items-center gap-2 rounded-md px-6 py-2.5"
+              style={selectedTabId === 'calendar' ? tabActiveStyle : undefined}>
+              <CalendarIcon
+                size={18}
+                color={selectedTabId === 'calendar' ? '#0f172a' : '#64748b'}
               />
-            </View>
-          ) : (
-            <View className="w-full max-w-4xl flex-1 self-center">
-              <BookingListView bookings={allBookings} onSelectBooking={setSelectedBooking} />
-            </View>
-          )}
+              <Text
+                className={`text-sm font-bold ${selectedTabId === 'calendar' ? 'text-zinc-900' : 'text-zinc-500'}`}>
+                Calendar
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setSelectedTabId('list')}
+              className="flex-row items-center gap-2 rounded-md px-6 py-2.5"
+              style={selectedTabId === 'list' ? tabActiveStyle : undefined}>
+              <ListBulletIcon size={18} color={selectedTabId === 'list' ? '#0f172a' : '#64748b'} />
+              <Text
+                className={`text-sm font-bold ${selectedTabId === 'list' ? 'text-zinc-900' : 'text-zinc-500'}`}>
+                List
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* Content - full width below tabs */}
+          <View className="min-h-0 flex-1">
+            {selectedTabId === 'calendar' ? (
+              <View className="flex-1">
+                <CalendarView
+                  bookings={allBookings}
+                  rooms={rooms}
+                  dates={dates}
+                  startDateObj={startDateObj}
+                  totalDays={totalDays}
+                  screenWidth={screenWidth}
+                  screenHeight={screenHeight}
+                  topInsetExtra={TAB_BAR_HEIGHT + 44}
+                  onSelectBooking={setSelectedBooking}
+                />
+              </View>
+            ) : (
+              <View className="w-full max-w-4xl flex-1 self-center">
+                <BookingListView bookings={allBookings} onSelectBooking={setSelectedBooking} />
+              </View>
+            )}
+          </View>
         </View>
-      </View>
+      </KioskScreen>
       <BookingDetailSheet booking={selectedBooking} onClose={() => setSelectedBooking(null)} />
-    </KioskScreen>
+    </View>
   );
 }
 

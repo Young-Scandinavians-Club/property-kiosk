@@ -299,7 +299,7 @@ describe('RulesInfoScreen', () => {
     });
   });
 
-  describe('Find a Car', () => {
+  describe('Whose Car?', () => {
     const mockCalendarWithVehicles = {
       data: {
         '2025-03-15': [
@@ -377,7 +377,7 @@ describe('RulesInfoScreen', () => {
       fireEvent.press(screen.getByText('Rules & cabin info'));
       await screen.findByText('Welcome');
 
-      expect(screen.getByText('Find a Car')).toBeTruthy();
+      expect(screen.getByText('Whose Car?')).toBeTruthy();
     });
 
     it('lists every currently-registered vehicle with its owner', async () => {
@@ -385,7 +385,7 @@ describe('RulesInfoScreen', () => {
       fireEvent.press(screen.getByText('Rules & cabin info'));
       await screen.findByText('Welcome');
 
-      fireEvent.press(screen.getByText('Find a Car'));
+      fireEvent.press(screen.getByText('Whose Car?'));
 
       expect(await screen.findByText('Blue Sedan')).toBeTruthy();
       expect(screen.getByText('Toyota Camry')).toBeTruthy();
@@ -402,7 +402,7 @@ describe('RulesInfoScreen', () => {
       await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
       await screen.findByText('Welcome');
-      fireEvent.press(screen.getByText('Find a Car'));
+      fireEvent.press(screen.getByText('Whose Car?'));
       await screen.findByText('Blue Sedan');
 
       fireEvent.press(screen.getByText('Blue'));
@@ -419,7 +419,7 @@ describe('RulesInfoScreen', () => {
       await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
       await screen.findByText('Welcome');
-      fireEvent.press(screen.getByText('Find a Car'));
+      fireEvent.press(screen.getByText('Whose Car?'));
       await screen.findByText('Blue Sedan');
 
       fireEvent.press(screen.getByText('SUV'));
@@ -439,7 +439,7 @@ describe('RulesInfoScreen', () => {
       await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
       await screen.findByText('Welcome');
-      fireEvent.press(screen.getByText('Find a Car'));
+      fireEvent.press(screen.getByText('Whose Car?'));
 
       expect(await screen.findByText('No vehicles are registered today.')).toBeTruthy();
     });

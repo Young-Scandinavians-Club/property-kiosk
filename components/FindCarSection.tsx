@@ -149,10 +149,12 @@ export function FindCarSection({ property }: { property: PropertySlug }) {
   return (
     <View className="gap-6 pb-8">
       <View>
-        <Text className="mb-3 text-xl font-bold tracking-tight text-zinc-900">Find a Car</Text>
+        <Text className="mb-3 text-xl font-bold tracking-tight text-zinc-900">
+          Whose Car Is This?
+        </Text>
         <Text className="text-base text-zinc-600">
-          Every vehicle currently registered on the property. Filter by color or type to find out
-          who to ask if a car needs to move.
+          Blocked in by a car? Filter by color or type to find it, then see who to ask — and which
+          room to knock on.
         </Text>
       </View>
 
