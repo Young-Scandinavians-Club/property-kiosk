@@ -1,6 +1,7 @@
 import type { ApiClientConfig } from './client';
 import { request } from './client';
 import type {
+  AddSignaturesRequest,
   BookingsCalendarParams,
   BookingsCalendarResponse,
   BookingsListParams,
@@ -12,6 +13,8 @@ import type {
   EventsResponse,
   PropertyInfoResponse,
   PropertySlug,
+  WaiverLookupRequest,
+  WaiverLookupResponse,
 } from './types';
 
 const MOBILE_BASE = '/api/v1/mobile';
@@ -113,6 +116,36 @@ export async function checkIn(
   body: CheckInRequest
 ): Promise<CheckInResponse> {
   return request<CheckInResponse>(config, `${MOBILE_BASE}/check-in`, {
+    method: 'POST',
+    body,
+  });
+}
+
+/**
+ * POST /api/v1/mobile/check-in/signatures
+ * Late arrivals: adds each person's own signature to a booking that is already
+ * checked in.
+ */
+export async function addSignatures(
+  config: ApiClientConfig,
+  body: AddSignaturesRequest
+): Promise<CheckInResponse> {
+  return request<CheckInResponse>(config, `${MOBILE_BASE}/check-in/signatures`, {
+    method: 'POST',
+    body,
+  });
+}
+
+/**
+ * POST /api/v1/mobile/waivers/lookup
+ * Does this person already have a waiver that is still valid (current version,
+ * within 12 months)? When `data.valid` is false, fall back to a full signature.
+ */
+export async function waiverLookup(
+  config: ApiClientConfig,
+  body: WaiverLookupRequest
+): Promise<WaiverLookupResponse> {
+  return request<WaiverLookupResponse>(config, `${MOBILE_BASE}/waivers/lookup`, {
     method: 'POST',
     body,
   });

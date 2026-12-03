@@ -23,6 +23,7 @@ import { getApiConfig, getSelectedProperty } from '@/api';
 import type { Event } from '@/api';
 import { useNavigation } from '@/components/navigation/types';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
+import { useQueueCounts } from '@/lib/useQueueCounts';
 import { useUpcomingEvents } from '@/lib/useUpcomingEvents';
 
 function PrimaryActionButton({
@@ -258,6 +259,7 @@ export function LandingScreen() {
     isLoading: eventsLoading,
     error: eventsError,
   } = useUpcomingEvents();
+  const queue = useQueueCounts();
 
   return (
     <SafeAreaView className="flex-1 bg-zinc-50" edges={['top']}>
@@ -283,6 +285,25 @@ export function LandingScreen() {
             </Text>
           </View>
         </Animated.View>
+
+        {queue.pending > 0 || queue.failed > 0 ? (
+          <View
+            className="mb-6 w-full rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3"
+            accessibilityRole="alert">
+            {queue.pending > 0 ? (
+              <Text className="text-sm font-semibold text-amber-900">
+                {queue.pending} sign-in{queue.pending === 1 ? '' : 's'} saved on this tablet and
+                waiting to upload.
+              </Text>
+            ) : null}
+            {queue.failed > 0 ? (
+              <Text className="text-sm font-semibold text-red-700">
+                {queue.failed} sign-in{queue.failed === 1 ? '' : 's'} could not be uploaded. Please
+                tell the club.
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
 
         <Animated.View entering={FadeIn.delay(100).duration(400)} className="mb-10 w-full">
           <PrimaryActionButton

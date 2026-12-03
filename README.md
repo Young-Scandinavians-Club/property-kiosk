@@ -2,6 +2,8 @@
 
 A React Native (Expo) kiosk app for property check-in at Young Scandinavians Club (YSC) locations. Guests use the kiosk to check in, view rules, and manage group bookings for Tahoe and Clear Lake properties.
 
+The kiosk **replaces the paper sign-in book**: every adult signs for themselves on the tablet, parents/legal guardians sign for children, and each signature is stored with the exact rules text they saw. See [docs/COMPLIANCE.md](docs/COMPLIANCE.md) for how this maps to California e-signature and waiver requirements and what the club still has to do (attorney review, paper binder, etc.).
+
 ## Prerequisites
 
 - **Node.js** 18+ (LTS recommended)
@@ -71,8 +73,13 @@ property-kiosk/
 ├── api/                 # API client, config, types
 ├── components/
 │   ├── navigation/      # App navigator, screens
-│   └── screens/         # Landing, CheckIn, RulesInfo, Group, ApiKeySetup
+│   ├── screens/         # Landing, CheckIn, RulesInfo, Group, ApiKeySetup
+│   ├── SignFlow.tsx     # Read rules → sign (per person) and review
+│   └── SignaturePad.tsx # Finger/stylus signature capture (vector strokes)
 ├── lib/                 # Hooks, storage, utils (usePropertyInfo, apiStorage, etc.)
+│   ├── waiver.ts        # Waiver/consent/release text + version + SHA-256
+│   ├── signers.ts       # Who must sign; sign-in validation
+│   └── checkInQueue.ts  # Offline queue for signed check-ins (replayed when online)
 ├── assets/              # Images, icons, vehicle SVGs
 ├── docs/                # API_TESTING.md, VEHICLE_DATA_DEBUG.md
 ├── __tests__/           # Jest tests

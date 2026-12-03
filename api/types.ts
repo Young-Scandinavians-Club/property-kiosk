@@ -51,6 +51,8 @@ export interface BookingGuest {
   first_name: string;
   last_name: string;
   is_primary: boolean;
+  /** True for a minor (under 18); minors are covered by a parent/guardian signature. */
+  is_child: boolean;
 }
 
 /** Single check-in record nested in a booking. */
@@ -173,6 +175,65 @@ export interface CheckInVehicleInput {
   make?: string;
 }
 
+/** Who signed, and in what capacity. */
+export type SignatureRole = 'member' | 'adult_guest' | 'parent_guardian';
+
+export interface SignatureMinor {
+  first_name: string;
+  last_name: string;
+}
+
+/**
+ * One person's electronic signature, captured on the kiosk in place of the
+ * paper sign-in book. Strokes are SVG path data (vector) of the drawn signature.
+ */
+export interface SignatureInput {
+  /** Idempotency key for this signature. */
+  client_signature_id: string;
+  role: SignatureRole;
+  full_name: string;
+  email?: string;
+  phone?: string;
+  /** If set, the backend emails this signer a copy of what they signed. */
+  receipt_email?: string;
+  signature_strokes: string[];
+  signature_width: number;
+  signature_height: number;
+  /** parent_guardian only: the minors covered by this signature. */
+  minors: SignatureMinor[];
+  consent_electronic: true;
+  liability_release_acknowledged: true;
+  /** Member only: accepted the per-visit host responsibility agreement. */
+  host_agreement_acknowledged?: true;
+  /** Device clock (UTC ISO 8601) at the moment of signing; the kiosk may be offline. */
+  signed_at: string;
+  kiosk_device_id?: string;
+}
+
+/** The exact text displayed when people signed, with its SHA-256 (hex). */
+export interface WaiverPayload {
+  version: string;
+  sha256: string;
+  text: string;
+}
+
+/**
+ * An adult whose earlier signature is still valid (current waiver version,
+ * within 12 months): confirms arrival for this stay without re-signing. The
+ * server re-verifies coverage. Children are never "returning".
+ */
+export interface ReturningInput {
+  client_arrival_id: string;
+  role: 'member' | 'adult_guest';
+  full_name: string;
+  email?: string;
+  phone?: string;
+  /** Device clock (UTC ISO 8601). */
+  arrived_at: string;
+  kiosk_device_id?: string;
+  host_agreement_acknowledged?: true;
+}
+
 /** Request body for POST /api/v1/mobile/check-in. */
 export interface CheckInRequest {
   property: PropertySlug;
@@ -180,7 +241,47 @@ export interface CheckInRequest {
   booking_ids: BookingIdInput[];
   /** Must be true to complete check-in. */
   rules_agreed: true;
+  /** Idempotency key: replaying the same id returns the original check-in. */
+  client_check_in_id: string;
+  kiosk_device_id?: string;
+  waiver: WaiverPayload;
+  /** The member's per-visit host responsibility agreement (exact text shown). */
+  host_agreement: WaiverPayload;
+  /** The member must appear here or in `returning`. */
+  signatures: SignatureInput[];
+  returning?: ReturningInput[];
   vehicles?: CheckInVehicleInput[];
+}
+
+/** Request body for POST /api/v1/mobile/check-in/signatures (late arrivals). */
+export interface AddSignaturesRequest {
+  property: PropertySlug;
+  booking_id: BookingIdInput;
+  waiver: WaiverPayload;
+  signatures: SignatureInput[];
+  returning?: ReturningInput[];
+}
+
+/** Request body for POST /api/v1/mobile/waivers/lookup. */
+export interface WaiverLookupRequest {
+  property: PropertySlug;
+  /** SHA-256 of the waiver version the kiosk is about to show. */
+  waiver_sha256: string;
+  role: 'member' | 'adult_guest';
+  /** Member lookups: matched through the booking's owner. */
+  booking_id?: BookingIdInput;
+  /** Guest lookups: full name plus email or phone. */
+  full_name?: string;
+  email?: string;
+  phone?: string;
+}
+
+export type WaiverLookupData =
+  | { valid: true; signed_at: string; waiver_version: string; expires_at: string }
+  | { valid: false; reason: 'none' | 'outdated' | 'expired' };
+
+export interface WaiverLookupResponse {
+  data: WaiverLookupData;
 }
 
 export interface CheckInVehicle {
@@ -190,12 +291,34 @@ export interface CheckInVehicle {
   make: string;
 }
 
+/** Receipt for a stored signature (no image or contact details are echoed back). */
+export interface SignatureReceipt {
+  id: string;
+  client_signature_id: string;
+  role: SignatureRole;
+  full_name: string;
+  signed_at: string;
+  waiver_version: string | null;
+  waiver_sha256: string | null;
+}
+
+/** One adult's arrival for this stay (signed now, or confirmed against an earlier signature). */
+export interface ArrivalReceipt {
+  id: string;
+  kind: 'signed' | 'returning';
+  role: SignatureRole;
+  full_name: string;
+  arrived_at: string;
+}
+
 export interface CheckInResult {
   id: string;
   checked_in_at: string;
   rules_agreed: boolean;
   booking_ids: string[];
   vehicles: readonly CheckInVehicle[];
+  signatures?: readonly SignatureReceipt[];
+  arrivals?: readonly ArrivalReceipt[];
 }
 
 export interface CheckInResponse {

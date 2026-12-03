@@ -1,0 +1,319 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+
+import { SignFlow } from '@/components/SignFlow';
+import type { CoverageOutcome } from '@/hooks/useCheckIn';
+import { guardianTask, lateGuestTask } from '@/lib/signers';
+import type { SigningTask } from '@/lib/signers';
+import { buildHostAgreement, buildWaiverDocument } from '@/lib/waiver';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+jest.mock('@/components/SignaturePad', () => require('../../test/__mocks__/signaturePadMock'));
+
+const waiver = buildWaiverDocument(null);
+const hostAgreement = buildHostAgreement('Tahoe Cabin');
+const SCROLL_TO_END = {
+  nativeEvent: {
+    layoutMeasurement: { height: 600, width: 800 },
+    contentOffset: { y: 2000, x: 0 },
+    contentSize: { height: 2500, width: 800 },
+  },
+};
+
+const NONE: CoverageOutcome = { status: 'invalid', reason: 'none' };
+const VALID: CoverageOutcome = {
+  status: 'valid',
+  waiverVersion: '2026-12-03.2',
+  signedAt: '2026-06-01T12:00:00Z',
+  expiresAt: '2027-06-01T12:00:00Z',
+};
+
+const member: SigningTask = {
+  key: 'member',
+  role: 'member',
+  suggestedName: 'Jane Member',
+  canSkip: false,
+};
+const guest: SigningTask = {
+  key: 'adult-1',
+  role: 'adult_guest',
+  suggestedName: 'Sam Smith',
+  canSkip: true,
+};
+
+type Props = Parameters<typeof SignFlow>[0];
+
+function renderFlow(task: SigningTask, extra: Partial<Props> = {}) {
+  const onLookup = jest.fn(async () => NONE as CoverageOutcome);
+  const onReturning = jest.fn(() => null as string | null);
+  const onSubmit = jest.fn(() => null as string | null);
+  const onSkip = jest.fn();
+  const onUsePaper = jest.fn();
+  render(
+    <SignFlow
+      waiver={waiver}
+      task={task}
+      position={{ index: 1, total: 1 }}
+      uncoveredMinors={[]}
+      hostAgreement={null}
+      onLookup={onLookup}
+      onReturning={onReturning}
+      onSubmit={onSubmit}
+      onSkip={onSkip}
+      onUsePaper={onUsePaper}
+      {...extra}
+    />
+  );
+  return { onLookup, onReturning, onSubmit, onSkip, onUsePaper };
+}
+
+/** Get past the "have you signed before?" step (guests) to the reader. */
+async function toReader() {
+  const firstVisit = screen.queryByText(/First visit, or signing for a child/);
+  if (firstVisit) fireEvent.press(firstVisit);
+  await screen.findByTestId('waiver-scroll');
+}
+
+async function readToEnd() {
+  await toReader();
+  fireEvent.scroll(screen.getByTestId('waiver-scroll'), SCROLL_TO_END);
+  fireEvent.press(screen.getByText('I’ve read it — continue'));
+}
+
+function tickBoth() {
+  fireEvent.press(
+    screen.getByLabelText(
+      'I have read and agree to the property rules and agree to sign electronically'
+    )
+  );
+  fireEvent.press(
+    screen.getByLabelText(
+      'I understand I am releasing the club from claims including ordinary negligence'
+    )
+  );
+}
+
+describe('SignFlow: reading and signing', () => {
+  it('shows the electronic consent, rules and release on screen before any signing', async () => {
+    renderFlow(guardianTask(1));
+    await toReader();
+
+    expect(screen.getByText('Signing electronically')).toBeTruthy();
+    expect(screen.getByText(/RELEASE OF LIABILITY AND ASSUMPTION OF RISK/)).toBeTruthy();
+    expect(screen.getByText(/If you are signing for a child/)).toBeTruthy();
+    expect(screen.getByText(/covers this visit and my later visits/)).toBeTruthy();
+    expect(screen.queryByText('I Agree & Sign')).toBeNull();
+  });
+
+  it('offers the paper book while reading', async () => {
+    const { onUsePaper } = renderFlow(guardianTask(1));
+    await toReader();
+    fireEvent.press(screen.getByText('Use the paper book'));
+    expect(onUsePaper).toHaveBeenCalled();
+  });
+
+  it('lets a late arrival choose to sign as a parent/guardian and list their children', async () => {
+    const { onSubmit } = renderFlow(lateGuestTask(1));
+    await readToEnd();
+
+    expect(screen.queryByText('Children you are signing for')).toBeNull();
+    fireEvent.press(screen.getByText('Parent / guardian of a child'));
+    expect(screen.getByText('Children you are signing for')).toBeTruthy();
+
+    fireEvent.press(screen.getByText('+ Add a child'));
+    fireEvent.changeText(screen.getByLabelText('Child first name'), 'Kid');
+    fireEvent.changeText(screen.getByLabelText('Child last name'), 'Parent');
+    fireEvent.changeText(screen.getByLabelText('Full name'), 'Pat Parent');
+    fireEvent.changeText(screen.getByLabelText('Phone'), '530-555-0101');
+    tickBoth();
+    fireEvent.press(screen.getByLabelText('Draw signature'));
+    fireEvent.press(screen.getByText('I Agree & Sign'));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        role: 'parent_guardian',
+        fullName: 'Pat Parent',
+        consentElectronic: true,
+        releaseAcknowledged: true,
+        minors: [{ key: 'child-manual-1', first_name: 'Kid', last_name: 'Parent' }],
+      })
+    );
+  });
+
+  it('prefills uncovered children for a guardian block and shows the validation message', async () => {
+    const onSubmit = jest.fn(() => 'Enter the first and last name of each child.');
+    renderFlow(guardianTask(1), {
+      onSubmit,
+      uncoveredMinors: [{ key: 'child-1', first_name: 'Kid', last_name: '' }],
+    });
+    await readToEnd();
+
+    fireEvent.press(screen.getByText('I Agree & Sign'));
+    expect(screen.getByText('Enter the first and last name of each child.')).toBeTruthy();
+  });
+
+  it('lets someone who is not here yet skip and sign on arrival (not the member)', async () => {
+    const { onSkip } = renderFlow(guest);
+
+    expect(screen.getByText(/Hand the tablet to Sam Smith/)).toBeTruthy();
+    fireEvent.press(screen.getByText(/isn’t here yet/));
+    expect(onSkip).toHaveBeenCalled();
+  });
+
+  it('does not offer skipping for the member', async () => {
+    renderFlow(member);
+    await readToEnd();
+
+    expect(screen.queryByText(/isn’t here yet/)).toBeNull();
+    expect(screen.getByText('Member sign-in')).toBeTruthy();
+  });
+
+  it('states the electronic-signature consent next to the sign button', async () => {
+    renderFlow(lateGuestTask(1));
+    await readToEnd();
+    expect(screen.getByText(/you consent to sign electronically/)).toBeTruthy();
+  });
+
+  it('puts the host responsibility agreement in front of the member, with its own checkbox', async () => {
+    const { onSubmit } = renderFlow(member, { hostAgreement });
+    await readToEnd();
+
+    expect(screen.getByText('Host responsibility for this reservation')).toBeTruthy();
+    expect(screen.getByText(/I cannot sign the liability release for another adult/i)).toBeTruthy();
+
+    fireEvent.changeText(screen.getByLabelText('Full name'), 'Jane Member');
+    tickBoth();
+    fireEvent.press(
+      screen.getByLabelText('I accept the host responsibility agreement for this reservation')
+    );
+    fireEvent.press(screen.getByLabelText('Draw signature'));
+    fireEvent.press(screen.getByText('I Agree & Sign'));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ role: 'member', hostAgreementAcknowledged: true })
+    );
+  });
+
+  it('does not show the host agreement to guests', async () => {
+    renderFlow(guest, { hostAgreement });
+    await readToEnd();
+    expect(screen.queryByText('Host responsibility for this reservation')).toBeNull();
+  });
+});
+
+describe('SignFlow: returning visitors', () => {
+  it('looks the member up automatically and says welcome back, with the host agreement', async () => {
+    const onLookup = jest.fn(async () => VALID);
+    const { onReturning } = renderFlow(member, {
+      hostAgreement,
+      seasonalNotice: 'Fire ban in effect.',
+      onLookup,
+    });
+
+    expect(await screen.findByText('Welcome back, Jane Member')).toBeTruthy();
+    expect(onLookup).toHaveBeenCalled();
+    expect(screen.getByText(/Waiver v2026-12-03.2 signed/)).toBeTruthy();
+    expect(screen.getByText('Fire ban in effect.')).toBeTruthy();
+    expect(screen.getByText('Host responsibility for this reservation')).toBeTruthy();
+
+    // The member's host agreement is still required on every stay.
+    onReturning.mockReturnValueOnce('Please accept the host responsibility agreement.');
+    fireEvent.press(screen.getByText('Check in for this stay'));
+    expect(
+      await screen.findByText('Please accept the host responsibility agreement.')
+    ).toBeTruthy();
+
+    fireEvent.press(
+      screen.getByLabelText('I accept the host responsibility agreement for this reservation')
+    );
+    fireEvent.press(screen.getByText('Check in for this stay'));
+    expect(onReturning).toHaveBeenLastCalledWith(
+      expect.objectContaining({ fullName: 'Jane Member', hostAgreementAcknowledged: true }),
+      expect.objectContaining({ status: 'valid' })
+    );
+  });
+
+  it('falls back to the full waiver when the member has no valid signature', async () => {
+    renderFlow(member, { onLookup: jest.fn(async () => NONE) });
+    expect(await screen.findByTestId('waiver-scroll')).toBeTruthy();
+    expect(screen.queryByText(/Welcome back/)).toBeNull();
+  });
+
+  it('never skips the waiver when the lookup is unavailable (offline)', async () => {
+    renderFlow(member, { onLookup: jest.fn(async () => ({ status: 'unavailable' }) as const) });
+    expect(await screen.findByText(/couldn’t check for an earlier signature/)).toBeTruthy();
+    expect(screen.getByTestId('waiver-scroll')).toBeTruthy();
+  });
+
+  it('explains why they must sign again when the waiver changed or expired', async () => {
+    renderFlow(member, {
+      onLookup: jest.fn(async () => ({ status: 'invalid', reason: 'outdated' }) as const),
+    });
+    expect(await screen.findByText(/rules or release have changed/)).toBeTruthy();
+  });
+
+  it('says the signature is more than 12 months old when it expired', async () => {
+    renderFlow(member, {
+      onLookup: jest.fn(async () => ({ status: 'invalid', reason: 'expired' }) as const),
+    });
+    expect(await screen.findByText(/more than 12 months old/)).toBeTruthy();
+  });
+
+  it('asks guests who they are, matching on name plus contact, then welcomes them back', async () => {
+    const onLookup = jest.fn(async () => VALID);
+    const { onReturning } = renderFlow(guest, { onLookup });
+
+    expect(screen.getByText('Have you signed in here before?')).toBeTruthy();
+
+    // Needs a name and a way to match.
+    fireEvent.press(screen.getByText('Find my waiver'));
+    expect(screen.getByText('Please type your full name (first and last).')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Full name to look up'), 'Sam Smith');
+    fireEvent.press(screen.getByText('Find my waiver'));
+    expect(screen.getByText(/email or phone number you signed with/)).toBeTruthy();
+    expect(onLookup).not.toHaveBeenCalled();
+
+    fireEvent.changeText(screen.getByLabelText('Email to look up'), 'sam@example.com');
+    fireEvent.press(screen.getByText('Find my waiver'));
+
+    expect(await screen.findByText('Welcome back, Sam Smith')).toBeTruthy();
+    expect(onLookup).toHaveBeenCalledWith(
+      expect.objectContaining({ role: 'adult_guest' }),
+      expect.objectContaining({ fullName: 'Sam Smith', email: 'sam@example.com' })
+    );
+    // Guests do not see the host agreement.
+    expect(screen.queryByText('Host responsibility for this reservation')).toBeNull();
+
+    fireEvent.press(screen.getByText('Check in for this stay'));
+    expect(onReturning).toHaveBeenCalledWith(
+      expect.objectContaining({ fullName: 'Sam Smith', email: 'sam@example.com' }),
+      expect.objectContaining({ status: 'valid' })
+    );
+  });
+
+  it('sends a guest with no waiver on file to the reader and keeps what they typed', async () => {
+    renderFlow(guest, { onLookup: jest.fn(async () => NONE) });
+    fireEvent.changeText(screen.getByLabelText('Full name to look up'), 'Sam Smith');
+    fireEvent.changeText(screen.getByLabelText('Email to look up'), 'sam@example.com');
+    fireEvent.press(screen.getByText('Find my waiver'));
+
+    await waitFor(() => expect(screen.getByTestId('waiver-scroll')).toBeTruthy());
+    fireEvent.scroll(screen.getByTestId('waiver-scroll'), SCROLL_TO_END);
+    fireEvent.press(screen.getByText('I’ve read it — continue'));
+
+    expect(screen.getByLabelText('Full name').props.value).toBe('Sam Smith');
+    expect(screen.getByLabelText('Email').props.value).toBe('sam@example.com');
+  });
+
+  it('lets a returning adult choose to review and sign again', async () => {
+    renderFlow(member, { onLookup: jest.fn(async () => VALID) });
+    fireEvent.press(await screen.findByText('Review and sign the waiver again'));
+    expect(await screen.findByTestId('waiver-scroll')).toBeTruthy();
+  });
+
+  it('never offers the quick path for a parent/guardian signing for children', async () => {
+    const { onLookup } = renderFlow(guardianTask(1));
+    expect(await screen.findByTestId('waiver-scroll')).toBeTruthy();
+    expect(screen.queryByText('Have you signed in here before?')).toBeNull();
+    expect(onLookup).not.toHaveBeenCalled();
+  });
+});
