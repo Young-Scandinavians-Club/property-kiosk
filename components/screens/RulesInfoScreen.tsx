@@ -1,24 +1,32 @@
 import { useFocusEffect } from '@react-navigation/native';
+import type { ReactNode } from 'react';
 import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { TruckIcon } from 'react-native-heroicons/outline';
 import Markdown from 'react-native-markdown-display';
 
 import { getSelectedProperty } from '@/api';
 import type { PropertyInfo, PropertyInfoSection, PropertyInfoTab } from '@/api';
+import { FindCarSection } from '@/components/FindCarSection';
 import { markdownStyles } from '@/components/markdownStyles';
 import { KioskScreen } from '@/components/screens/KioskScreen';
 import { RulesInfoSkeleton } from '@/components/Skeleton';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
 
+/** Synthetic, client-only tab id — not part of the API's tabs list. */
+const FIND_CAR_TAB_ID = 'find-a-car';
+
 function NavButton({
   label,
   isSelected,
   onPress,
+  icon,
 }: {
   label: string;
   isSelected: boolean;
   onPress: () => void;
+  icon?: ReactNode;
 }) {
   const [pressed, setPressed] = useState(false);
   const containerStyle: StyleProp<ViewStyle> = isSelected
@@ -32,8 +40,11 @@ function NavButton({
       onPress={onPress}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
-      style={containerStyle}>
-      <Text style={isSelected ? navTabActiveLabelStyle : navTabDefaultLabelStyle} numberOfLines={2}>
+      style={[containerStyle, { flexDirection: 'row', alignItems: 'center', gap: 10 }]}>
+      {icon}
+      <Text
+        style={[isSelected ? navTabActiveLabelStyle : navTabDefaultLabelStyle, { flex: 1 }]}
+        numberOfLines={2}>
         {label}
       </Text>
     </Pressable>
@@ -128,9 +139,11 @@ export function RulesInfoScreen() {
     }, [mutate])
   );
 
+  const isFindCarSelected = selectedTabId === FIND_CAR_TAB_ID;
   const selectedTab = useMemo(
-    () => tabs.find((t) => t.id === selectedTabId) ?? tabs[0] ?? null,
-    [tabs, selectedTabId]
+    () =>
+      tabs.find((t) => t.id === selectedTabId) ?? (isFindCarSelected ? null : (tabs[0] ?? null)),
+    [tabs, selectedTabId, isFindCarSelected]
   );
 
   if (isLoading) {
@@ -183,10 +196,16 @@ export function RulesInfoScreen() {
                 ))}
               </Fragment>
             ) : (
-              <View className="rounded-xl bg-brand px-4 py-4 shadow-sm">
+              <View className="mb-2.5 rounded-xl bg-brand px-4 py-4 shadow-sm">
                 <Text className="text-base font-bold text-white">Info</Text>
               </View>
             )}
+            <NavButton
+              label="Whose Car?"
+              icon={<TruckIcon color={isFindCarSelected ? '#ffffff' : '#475569'} size={20} />}
+              isSelected={isFindCarSelected}
+              onPress={() => setSelectedTabId(FIND_CAR_TAB_ID)}
+            />
           </ScrollView>
         </View>
 
@@ -195,8 +214,10 @@ export function RulesInfoScreen() {
           style={{ flex: 1, minWidth: 0 }}
           showsVerticalScrollIndicator={true}
           contentContainerStyle={{ padding: 24, paddingTop: 16 }}>
-          <View key={selectedTab?.id ?? 'empty'}>
-            {hasTabs && selectedTab ? (
+          <View key={isFindCarSelected ? FIND_CAR_TAB_ID : (selectedTab?.id ?? 'empty')}>
+            {isFindCarSelected ? (
+              <FindCarSection property={property} />
+            ) : hasTabs && selectedTab ? (
               <TabContent tab={selectedTab} />
             ) : (
               <EmptyTabsContent info={info} />

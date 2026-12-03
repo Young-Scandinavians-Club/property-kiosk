@@ -45,7 +45,7 @@ function renderApp() {
 
 describe('App navigation', () => {
   it('starts at Landing screen', async () => {
-    renderApp();
+    await renderApp();
     expect(await screen.findByLabelText('Young Scandinavians Club logo')).toBeTruthy();
     expect(screen.getByText('Check in to cabin')).toBeTruthy();
     expect(screen.getByText('Rules & cabin info')).toBeTruthy();
@@ -53,7 +53,7 @@ describe('App navigation', () => {
   });
 
   it('navigates through all main flows', async () => {
-    renderApp();
+    await renderApp();
 
     // Check in flow
     fireEvent.press(screen.getByText('Check in to cabin'));
@@ -80,7 +80,7 @@ describe('App navigation', () => {
   });
 
   it('preserves back navigation stack', async () => {
-    renderApp();
+    await renderApp();
 
     fireEvent.press(screen.getByText('Check in to cabin'));
     await screen.findByText('Enter the last name on your booking to pull up your reservation.');

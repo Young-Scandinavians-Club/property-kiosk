@@ -1,4 +1,4 @@
-.PHONY: help lint format test typecheck
+.PHONY: help lint format test typecheck ios android
 
 .DEFAULT_GOAL := help
 
@@ -16,3 +16,9 @@ typecheck: ## Run type checker
 
 test: ## Run tests
 	npm run -s test
+
+ios: ## Run the app in the iOS Simulator (checks/installs prerequisites first, macOS only)
+	./scripts/run-ios.sh
+
+android: ## Run the app in an Android Emulator (checks/installs prerequisites first)
+	./scripts/run-android.sh

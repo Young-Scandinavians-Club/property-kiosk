@@ -5,7 +5,14 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { RootStackParamList } from '@/components/navigation/types';
 import { LandingScreen } from '@/components/screens/LandingScreen';
 import { RulesInfoScreen } from '@/components/screens/RulesInfoScreen';
+import { useBookingsCalendar } from '@/lib/useBookingsCalendar';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
+
+jest.mock('@/components/VehicleIcon', () => ({ VehicleIcon: () => null }));
+
+jest.mock('@/lib/useBookingsCalendar', () => ({
+  useBookingsCalendar: jest.fn(),
+}));
 
 const mockPropertyInfo = {
   property: 'tahoe' as const,
@@ -107,7 +114,7 @@ describe('RulesInfoScreen', () => {
   });
 
   describe('loading state', () => {
-    it('shows skeleton when loading', () => {
+    it('shows skeleton when loading', async () => {
       (usePropertyInfo as jest.Mock).mockReturnValue({
         data: undefined,
         error: null,
@@ -115,7 +122,7 @@ describe('RulesInfoScreen', () => {
         mutate: jest.fn(),
       });
 
-      render(
+      await render(
         <NavigationContainer>
           <Stack.Navigator initialRouteName="RulesInfo" screenOptions={{ headerShown: false }}>
             <Stack.Screen name="RulesInfo" component={RulesInfoScreen} />
@@ -129,7 +136,7 @@ describe('RulesInfoScreen', () => {
   });
 
   describe('error state', () => {
-    it('shows error message when API fails', () => {
+    it('shows error message when API fails', async () => {
       (usePropertyInfo as jest.Mock).mockReturnValue({
         data: undefined,
         error: new Error('Network request failed'),
@@ -137,7 +144,7 @@ describe('RulesInfoScreen', () => {
         mutate: jest.fn(),
       });
 
-      render(
+      await render(
         <NavigationContainer>
           <Stack.Navigator initialRouteName="RulesInfo" screenOptions={{ headerShown: false }}>
             <Stack.Screen name="RulesInfo" component={RulesInfoScreen} />
@@ -149,7 +156,7 @@ describe('RulesInfoScreen', () => {
       expect(screen.getByText('Network request failed')).toBeTruthy();
     });
 
-    it('shows generic error when error is not an Error instance', () => {
+    it('shows generic error when error is not an Error instance', async () => {
       (usePropertyInfo as jest.Mock).mockReturnValue({
         data: undefined,
         error: 'string error',
@@ -157,7 +164,7 @@ describe('RulesInfoScreen', () => {
         mutate: jest.fn(),
       });
 
-      render(
+      await render(
         <NavigationContainer>
           <Stack.Navigator initialRouteName="RulesInfo" screenOptions={{ headerShown: false }}>
             <Stack.Screen name="RulesInfo" component={RulesInfoScreen} />
@@ -171,7 +178,7 @@ describe('RulesInfoScreen', () => {
 
   describe('success state with tabs', () => {
     it('renders split view with tab navigation and content', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
 
       expect(await screen.findByText('Rules & info')).toBeTruthy();
@@ -180,7 +187,7 @@ describe('RulesInfoScreen', () => {
     });
 
     it('renders all tab nav items from API', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
 
       await screen.findByText('Welcome');
@@ -190,7 +197,7 @@ describe('RulesInfoScreen', () => {
     });
 
     it('shows first tab content by default', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
 
       await screen.findByText('TL;DR');
@@ -200,7 +207,7 @@ describe('RulesInfoScreen', () => {
     });
 
     it('switches to Pet Policy content when Pet Policy tab is pressed', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
       await screen.findByText('Welcome');
 
@@ -212,7 +219,7 @@ describe('RulesInfoScreen', () => {
     });
 
     it('switches to Parking content when Parking tab is pressed', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
       await screen.findByText('Welcome');
 
@@ -221,7 +228,7 @@ describe('RulesInfoScreen', () => {
     });
 
     it('renders markdown section content', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
       await screen.findByText('Welcome');
 
@@ -230,13 +237,13 @@ describe('RulesInfoScreen', () => {
     });
 
     it('renders back button', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
       expect(await screen.findByLabelText('Go back')).toBeTruthy();
     });
 
     it('navigates back when back button is pressed', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
       await screen.findByText('Welcome');
 
@@ -256,7 +263,7 @@ describe('RulesInfoScreen', () => {
     });
 
     it('shows Info nav and fallback content with check-in/out instructions', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
 
       await screen.findByText('Info');
@@ -281,7 +288,7 @@ describe('RulesInfoScreen', () => {
     });
 
     it('shows placeholder when tabs empty and no instructions', async () => {
-      renderRulesInfo();
+      await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
 
       await screen.findByText('Info');
@@ -289,6 +296,152 @@ describe('RulesInfoScreen', () => {
       // Check-in/out times rendered in markdown (may be in same text node)
       expect(screen.getByText(/4:00 PM/)).toBeTruthy();
       expect(screen.getByText(/10:00 AM/)).toBeTruthy();
+    });
+  });
+
+  describe('Whose Car?', () => {
+    const mockCalendarWithVehicles = {
+      data: {
+        '2025-03-15': [
+          {
+            id: 'booking1',
+            reference_id: 'YSC-1',
+            property: 'tahoe' as const,
+            status: 'confirmed',
+            checkin_date: '2025-03-14',
+            checkout_date: '2025-03-18',
+            guests_count: 2,
+            children_count: 0,
+            booking_mode: 'room',
+            checked_in: true,
+            member: {
+              id: 'm1',
+              first_name: 'Jane',
+              last_name: 'Doe',
+              most_connected_country: 'SE',
+            },
+            rooms: [{ id: 'room1', name: 'Room 1' }],
+            guests: [],
+            check_ins: [
+              {
+                id: 'ci1',
+                checked_in_at: '2025-03-15T15:00:00Z',
+                vehicles: [{ id: 'v1', type: 'Sedan', color: 'Blue', make: 'Toyota Camry' }],
+              },
+            ],
+          },
+          {
+            id: 'booking2',
+            reference_id: 'YSC-2',
+            property: 'tahoe' as const,
+            status: 'confirmed',
+            checkin_date: '2025-03-13',
+            checkout_date: '2025-03-20',
+            guests_count: 4,
+            children_count: 0,
+            booking_mode: 'buyout',
+            checked_in: true,
+            member: {
+              id: 'm2',
+              first_name: 'Erik',
+              last_name: 'Berg',
+              most_connected_country: 'NO',
+            },
+            rooms: [],
+            guests: [],
+            check_ins: [
+              {
+                id: 'ci2',
+                checked_in_at: '2025-03-13T15:00:00Z',
+                vehicles: [{ id: 'v2', type: 'SUV', color: 'Red', make: 'Honda CR-V' }],
+              },
+            ],
+          },
+        ],
+      },
+      start_date: '2025-03-15',
+      end_date: '2025-03-15',
+    };
+
+    beforeEach(() => {
+      (useBookingsCalendar as jest.Mock).mockReturnValue({
+        data: mockCalendarWithVehicles,
+        error: null,
+        isLoading: false,
+        mutate: jest.fn(),
+      });
+    });
+
+    it('is always visible in the nav, even alongside real content tabs', async () => {
+      await renderRulesInfo();
+      fireEvent.press(screen.getByText('Rules & cabin info'));
+      await screen.findByText('Welcome');
+
+      expect(screen.getByText('Whose Car?')).toBeTruthy();
+    });
+
+    it('lists every currently-registered vehicle with its owner', async () => {
+      await renderRulesInfo();
+      fireEvent.press(screen.getByText('Rules & cabin info'));
+      await screen.findByText('Welcome');
+
+      fireEvent.press(screen.getByText('Whose Car?'));
+
+      expect(await screen.findByText('Blue Sedan')).toBeTruthy();
+      expect(screen.getByText('Toyota Camry')).toBeTruthy();
+      expect(screen.getByText('Jane Doe')).toBeTruthy();
+      expect(screen.getByText('Room 1')).toBeTruthy();
+
+      expect(screen.getByText('Red SUV')).toBeTruthy();
+      expect(screen.getByText('Honda CR-V')).toBeTruthy();
+      expect(screen.getByText('Erik Berg')).toBeTruthy();
+      expect(screen.getByText('Full Buyout')).toBeTruthy();
+    });
+
+    it('filters results when a color chip is tapped', async () => {
+      await renderRulesInfo();
+      fireEvent.press(screen.getByText('Rules & cabin info'));
+      await screen.findByText('Welcome');
+      fireEvent.press(screen.getByText('Whose Car?'));
+      await screen.findByText('Blue Sedan');
+
+      fireEvent.press(screen.getByText('Blue'));
+
+      expect(screen.getByText('Blue Sedan')).toBeTruthy();
+      expect(screen.queryByText('Red SUV')).toBeNull();
+
+      // Tapping the same chip again clears the filter.
+      fireEvent.press(screen.getByText('Blue'));
+      expect(screen.getByText('Red SUV')).toBeTruthy();
+    });
+
+    it('filters results when a type chip is tapped', async () => {
+      await renderRulesInfo();
+      fireEvent.press(screen.getByText('Rules & cabin info'));
+      await screen.findByText('Welcome');
+      fireEvent.press(screen.getByText('Whose Car?'));
+      await screen.findByText('Blue Sedan');
+
+      fireEvent.press(screen.getByText('SUV'));
+
+      expect(screen.getByText('Red SUV')).toBeTruthy();
+      expect(screen.queryByText('Blue Sedan')).toBeNull();
+    });
+
+    it('shows an empty state when nothing is registered today', async () => {
+      (useBookingsCalendar as jest.Mock).mockReturnValue({
+        data: { data: {}, start_date: '2025-03-15', end_date: '2025-03-15' },
+        error: null,
+        isLoading: false,
+        mutate: jest.fn(),
+      });
+
+      await renderRulesInfo();
+      fireEvent.press(screen.getByText('Rules & cabin info'));
+      await screen.findByText('Welcome');
+      fireEvent.press(screen.getByText('Whose Car?'));
+
+      expect(await screen.findByText('No vehicles are registered today.')).toBeTruthy();
     });
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, Text, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -30,7 +30,9 @@ export function SignaturePad({ height = 180, onChange, onDrawingChange }: Props)
   const currentRef = useRef<string | null>(null);
   const startRef = useRef({ x: 0, y: 0 });
   const sizeRef = useRef({ width: 0, height });
-  sizeRef.current = { width, height };
+  useEffect(() => {
+    sizeRef.current = { width, height };
+  }, [width, height]);
 
   const emit = useCallback(
     (next: string[]) => {
@@ -41,8 +43,11 @@ export function SignaturePad({ height = 180, onChange, onDrawingChange }: Props)
     [onChange]
   );
 
+  // The handlers only read refs when a gesture fires (never during render), but
+  // the react-hooks/refs rule can't see through PanResponder.create.
   const panResponder = useMemo(
     () =>
+      // eslint-disable-next-line react-hooks/refs
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,

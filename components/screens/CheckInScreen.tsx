@@ -18,6 +18,7 @@ import Markdown from 'react-native-markdown-display';
 import Animated, { FadeIn, FadeInDown, FadeInRight } from 'react-native-reanimated';
 
 import { getSelectedProperty } from '@/api';
+import type { Booking } from '@/api';
 import { markdownStyles } from '@/components/markdownStyles';
 import type { RootStackParamList } from '@/components/navigation/types';
 import { KioskScreen } from '@/components/screens/KioskScreen';
@@ -25,6 +26,7 @@ import { SignFlow, SignReview } from '@/components/SignFlow';
 import { VehicleIcon } from '@/components/VehicleIcon';
 import { useCheckIn } from '@/hooks/useCheckIn';
 import type { Step, VehicleForm } from '@/hooks/useCheckIn';
+import { parseDateOnly } from '@/lib/dateOnly';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
 import { ELECTRONIC_CONSENT_SECTION, buildHostAgreement, buildWaiverDocument } from '@/lib/waiver';
 
@@ -154,8 +156,17 @@ function CheckInBreadcrumb({ currentStep }: { currentStep: Step }) {
   );
 }
 
+/** Booking may have no linked member account (e.g. an admin-created guest booking). */
+function getMemberDisplayName(member: Booking['member']): string {
+  if (!member) return 'Unknown';
+  if (member.first_name || member.last_name) {
+    return `${member.first_name} ${member.last_name}`.trim();
+  }
+  return 'Unknown';
+}
+
 function formatDate(iso: string): string {
-  const d = new Date(iso);
+  const d = parseDateOnly(iso);
   return d.toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'short',
@@ -334,7 +345,7 @@ export function CheckInScreen() {
                     className="flex-row items-center justify-between rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm active:bg-zinc-50">
                     <View className="flex-1 pr-4">
                       <Text className="text-xl font-bold text-zinc-900">
-                        {b.member.first_name} {b.member.last_name}
+                        {getMemberDisplayName(b.member)}
                       </Text>
                       <Text className="mt-1 text-base font-medium text-brand">
                         {formatDate(b.checkin_date)} – {formatDate(b.checkout_date)}
@@ -380,7 +391,7 @@ export function CheckInScreen() {
               <View className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
                 <DetailRow
                   label="Primary Guest"
-                  value={`${state.selectedBooking.member.first_name} ${state.selectedBooking.member.last_name}`}
+                  value={getMemberDisplayName(state.selectedBooking.member)}
                 />
                 <DetailRow
                   label="Dates"

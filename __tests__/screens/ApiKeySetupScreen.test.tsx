@@ -13,9 +13,9 @@ jest.mock('@/api', () => ({
   setSelectedProperty: jest.fn(),
 }));
 
-function renderApiKeySetup() {
+async function renderApiKeySetup() {
   const onConfigured = jest.fn();
-  render(<ApiKeySetupScreen onConfigured={onConfigured} />);
+  await render(<ApiKeySetupScreen onConfigured={onConfigured} />);
   return { onConfigured };
 }
 
@@ -25,48 +25,48 @@ describe('ApiKeySetupScreen', () => {
     jest.mocked(saveStoredApiConfig).mockResolvedValue(undefined);
   });
 
-  it('renders the Configure API title', () => {
-    renderApiKeySetup();
+  it('renders the Configure API title', async () => {
+    await renderApiKeySetup();
     expect(screen.getByText('Configure API')).toBeTruthy();
   });
 
-  it('renders the description text', () => {
-    renderApiKeySetup();
+  it('renders the description text', async () => {
+    await renderApiKeySetup();
     expect(
       screen.getByText('Enter the kiosk API key to connect to the booking system.')
     ).toBeTruthy();
   });
 
-  it('renders the API key input with placeholder', () => {
-    renderApiKeySetup();
+  it('renders the API key input with placeholder', async () => {
+    await renderApiKeySetup();
     expect(screen.getByPlaceholderText('Enter API key')).toBeTruthy();
   });
 
-  it('renders all environment options', () => {
-    renderApiKeySetup();
+  it('renders all environment options', async () => {
+    await renderApiKeySetup();
     expect(screen.getByText('Local')).toBeTruthy();
     expect(screen.getByText('Sandbox')).toBeTruthy();
     expect(screen.getByText('Production')).toBeTruthy();
   });
 
-  it('renders all property options', () => {
-    renderApiKeySetup();
+  it('renders all property options', async () => {
+    await renderApiKeySetup();
     expect(screen.getByText('Tahoe')).toBeTruthy();
     expect(screen.getByText('Clear Lake')).toBeTruthy();
   });
 
-  it('renders the Save & continue button', () => {
-    renderApiKeySetup();
+  it('renders the Save & continue button', async () => {
+    await renderApiKeySetup();
     expect(screen.getByText('Save & continue')).toBeTruthy();
   });
 
-  it('renders the YSC logo', () => {
-    renderApiKeySetup();
+  it('renders the YSC logo', async () => {
+    await renderApiKeySetup();
     expect(screen.getByLabelText('YSC logo')).toBeTruthy();
   });
 
   it('shows error when Save is pressed with empty API key', async () => {
-    renderApiKeySetup();
+    await renderApiKeySetup();
     fireEvent.press(screen.getByText('Save & continue'));
 
     expect(await screen.findByText('Please enter an API key.')).toBeTruthy();
@@ -74,7 +74,7 @@ describe('ApiKeySetupScreen', () => {
   });
 
   it('shows error when Save is pressed with whitespace-only API key', async () => {
-    renderApiKeySetup();
+    await renderApiKeySetup();
     fireEvent.changeText(screen.getByPlaceholderText('Enter API key'), '   ');
     fireEvent.press(screen.getByText('Save & continue'));
 
@@ -83,7 +83,7 @@ describe('ApiKeySetupScreen', () => {
   });
 
   it('clears error when user types in API key field after validation error', async () => {
-    renderApiKeySetup();
+    await renderApiKeySetup();
     fireEvent.press(screen.getByText('Save & continue'));
     expect(await screen.findByText('Please enter an API key.')).toBeTruthy();
 
@@ -92,7 +92,7 @@ describe('ApiKeySetupScreen', () => {
   });
 
   it('calls saveStoredApiConfig and onConfigured when Save succeeds with valid key', async () => {
-    const { onConfigured } = renderApiKeySetup();
+    const { onConfigured } = await renderApiKeySetup();
     const input = screen.getByPlaceholderText('Enter API key');
     fireEvent.changeText(input, 'test-api-key-123');
     fireEvent.press(screen.getByText('Save & continue'));
@@ -112,7 +112,7 @@ describe('ApiKeySetupScreen', () => {
   });
 
   it('trims whitespace from API key before saving', async () => {
-    renderApiKeySetup();
+    await renderApiKeySetup();
     fireEvent.changeText(screen.getByPlaceholderText('Enter API key'), '  trimmed-key  ');
     fireEvent.press(screen.getByText('Save & continue'));
 
@@ -125,7 +125,7 @@ describe('ApiKeySetupScreen', () => {
   });
 
   it('saves with Sandbox environment when Sandbox is selected', async () => {
-    renderApiKeySetup();
+    await renderApiKeySetup();
     fireEvent.changeText(screen.getByPlaceholderText('Enter API key'), 'my-key');
     fireEvent.press(screen.getByText('Sandbox'));
     fireEvent.press(screen.getByText('Save & continue'));
@@ -139,7 +139,7 @@ describe('ApiKeySetupScreen', () => {
   });
 
   it('saves with Clear Lake property when Clear Lake is selected', async () => {
-    renderApiKeySetup();
+    await renderApiKeySetup();
     fireEvent.changeText(screen.getByPlaceholderText('Enter API key'), 'my-key');
     fireEvent.press(screen.getByText('Clear Lake'));
     fireEvent.press(screen.getByText('Save & continue'));
@@ -154,7 +154,7 @@ describe('ApiKeySetupScreen', () => {
   });
 
   it('saves with Production environment when Production is selected', async () => {
-    renderApiKeySetup();
+    await renderApiKeySetup();
     fireEvent.changeText(screen.getByPlaceholderText('Enter API key'), 'my-key');
     fireEvent.press(screen.getByText('Production'));
     fireEvent.press(screen.getByText('Save & continue'));
@@ -170,7 +170,7 @@ describe('ApiKeySetupScreen', () => {
   it('shows error when saveStoredApiConfig throws', async () => {
     jest.mocked(saveStoredApiConfig).mockRejectedValue(new Error('Storage failed'));
 
-    renderApiKeySetup();
+    await renderApiKeySetup();
     fireEvent.changeText(screen.getByPlaceholderText('Enter API key'), 'my-key');
     fireEvent.press(screen.getByText('Save & continue'));
 

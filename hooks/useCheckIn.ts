@@ -27,14 +27,7 @@ import { buildHostAgreement, buildWaiverDocument } from '@/lib/waiver';
 import type { HostAgreementDocument, WaiverDocument } from '@/lib/waiver';
 
 export type Step =
-  | 'search'
-  | 'results'
-  | 'confirm'
-  | 'consent'
-  | 'paper'
-  | 'vehicles'
-  | 'sign'
-  | 'success';
+  'search' | 'results' | 'confirm' | 'consent' | 'paper' | 'vehicles' | 'sign' | 'success';
 
 /** `check_in`: first arrival of a party. `late_guest`: someone joining an already checked-in stay. */
 export type Mode = 'check_in' | 'late_guest';

@@ -22,6 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getApiConfig, getSelectedProperty } from '@/api';
 import type { Event } from '@/api';
 import { useNavigation } from '@/components/navigation/types';
+import { resolveLocalhostForDevice } from '@/lib/deviceUrl';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
 import { useQueueCounts } from '@/lib/useQueueCounts';
 import { useUpcomingEvents } from '@/lib/useUpcomingEvents';
@@ -94,7 +95,9 @@ function formatEventTime(startTime: string | null): string {
 }
 
 function buildCoverUrl(path: string): string {
-  if (path.startsWith('http://') || path.startsWith('https://')) return path;
+  if (path.startsWith('http://') || path.startsWith('https://')) {
+    return resolveLocalhostForDevice(path);
+  }
   try {
     const base = getApiConfig().baseUrl.replace(/\/$/, '');
     return `${base}${path.startsWith('/') ? '' : '/'}${path}`;
@@ -115,16 +118,12 @@ function EventCard({ event, onPress }: { event: Event; onPress: () => void }) {
       style={styles.eventCard}
       className="overflow-hidden rounded-2xl shadow-md active:opacity-90">
       {coverUrl ? (
-        <Image
-          source={{ uri: coverUrl }}
-          style={StyleSheet.absoluteFillObject}
-          resizeMode="cover"
-        />
+        <Image source={{ uri: coverUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       ) : (
-        <View style={[StyleSheet.absoluteFillObject, styles.eventCardFallback]} />
+        <View style={[StyleSheet.absoluteFill, styles.eventCardFallback]} />
       )}
 
-      <View style={[StyleSheet.absoluteFillObject, styles.eventCardScrim]} />
+      <View style={[StyleSheet.absoluteFill, styles.eventCardScrim]} />
       <View style={styles.eventCardGradient} />
 
       <View style={styles.eventCardContent}>

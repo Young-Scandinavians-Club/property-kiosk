@@ -39,7 +39,7 @@ const mockBooking = {
     id: 'm1',
     first_name: 'Jane',
     last_name: 'Smith',
-    email: 'jane@example.com',
+    most_connected_country: 'SE',
   },
   rooms: [{ id: 'r1', name: 'Cabin A' }],
   guests: [

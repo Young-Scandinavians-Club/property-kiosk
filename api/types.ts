@@ -36,7 +36,8 @@ export interface BookingMember {
   id: string;
   first_name: string;
   last_name: string;
-  email: string;
+  /** Nordic country code (SE, NO, DK, FI, IS); used for the flag-badge avatar treatment. */
+  most_connected_country: string | null;
   /** Full URL to profile picture (Gravatar or country default). Load directly in Image. */
   avatar_url?: string;
 }
@@ -59,6 +60,7 @@ export interface BookingGuest {
 export interface CheckInRecord {
   id: string;
   checked_in_at: string;
+  rules_agreed: boolean;
   /** Vehicles from this check-in (API nests vehicles here, not at booking level). */
   vehicles?: readonly CheckInVehicle[];
 }
@@ -74,7 +76,8 @@ export interface Booking {
   children_count: number;
   checked_in: boolean;
   booking_mode: string;
-  member: BookingMember;
+  /** Null when the booking has no linked member account (e.g. an admin-created guest booking). */
+  member: BookingMember | null;
   rooms: BookingRoom[];
   guests: BookingGuest[];
   check_ins: CheckInRecord[];
@@ -338,14 +341,26 @@ export interface EventPricingInfo {
 export interface EventTicketTier {
   id: string;
   name: string;
-  price: string;
-  available: boolean;
+  description: string | null;
+  type: string;
+  price: string | null;
+  quantity: number | null;
+  tickets_sold: number;
+  /** Remaining quantity (quantity - tickets_sold); null when quantity is unlimited/unset. */
+  available: number | null;
+  requires_registration: boolean;
+  start_date: string | null;
+  end_date: string | null;
 }
 
 export interface EventCoverImage {
+  id: string;
   optimized_path: string | null;
   thumbnail_path: string | null;
   blur_hash: string | null;
+  width: number | null;
+  height: number | null;
+  alt_text: string | null;
 }
 
 export interface Event {
@@ -365,6 +380,7 @@ export interface Event {
   age_restriction: string | null;
   max_attendees: number | null;
   tickets_tbd: boolean | null;
+  partiful_link: string | null;
   selling_fast: boolean | null;
   recent_tickets_count: number | null;
   ticket_count: number | null;

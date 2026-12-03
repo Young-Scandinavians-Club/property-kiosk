@@ -21,6 +21,13 @@ export interface SigningTask {
   allowRoleChoice?: boolean;
 }
 
+/** The booking holder's name; falls back to the primary guest when there is no linked member account. */
+function memberName(booking: Booking): string {
+  if (booking.member) return fullName(booking.member.first_name, booking.member.last_name);
+  const primary = booking.guests.find((g) => g.is_primary);
+  return primary ? fullName(primary.first_name, primary.last_name) : '';
+}
+
 function fullName(first?: string, last?: string): string {
   return [first, last].filter(Boolean).join(' ').trim();
 }
@@ -47,7 +54,7 @@ export function buildAdultTasks(booking: Booking): SigningTask[] {
     {
       key: 'member',
       role: 'member',
-      suggestedName: fullName(booking.member.first_name, booking.member.last_name),
+      suggestedName: memberName(booking),
       canSkip: false,
     },
   ];

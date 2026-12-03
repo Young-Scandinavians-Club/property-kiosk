@@ -20,7 +20,7 @@ const base: Booking = {
   children_count: 0,
   checked_in: false,
   booking_mode: 'room',
-  member: { id: 'm', first_name: 'Jane', last_name: 'Member', email: '' },
+  member: { id: 'm', first_name: 'Jane', last_name: 'Member', most_connected_country: null },
   rooms: [],
   guests: [
     { id: 'g1', first_name: 'Jane', last_name: 'Member', is_primary: true, is_child: false },

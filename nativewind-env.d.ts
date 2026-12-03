@@ -1,6 +1,8 @@
 // @ts-ignore
 /// <reference types="nativewind/types" />
 
+declare module '*.css';
+
 declare module '*.svg' {
   import type { ComponentType } from 'react';
   import type { SvgProps } from 'react-native-svg';
