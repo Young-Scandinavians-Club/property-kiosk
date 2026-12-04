@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -111,7 +112,7 @@ const SCROLL_TO_END = {
   },
 };
 
-async function openConfirm() {
+async function openConsent() {
   mockBookingsLookup.mockResolvedValue({ data: [mockBooking] });
   renderCheckIn();
   fireEvent.press(screen.getByText('Check in to cabin'));
@@ -119,18 +120,24 @@ async function openConfirm() {
   fireEvent.press(screen.getByText('Search Reservation'));
   await waitFor(() => expect(screen.getByText('Jane Smith')).toBeTruthy());
   fireEvent.press(screen.getByText('Jane Smith'));
-  await screen.findByText('Looks Good, Continue');
+  await screen.findByText('I consent — continue');
+}
+
+/** From the vehicles step: continue to the list of everyone, then start the member's sign-in. */
+async function startMemberSigning() {
+  fireEvent.press(screen.getByText('Continue to sign'));
+  fireEvent.press(await screen.findByText('Next: Jane Smith signs'));
 }
 
 async function openVehicles() {
-  await openConfirm();
-  fireEvent.press(screen.getByText('Looks Good, Continue'));
-  fireEvent.press(await screen.findByText('I consent — continue'));
+  await openConsent();
+  fireEvent.press(screen.getByText('I consent — continue'));
   await screen.findByText('Vehicle Registration');
 }
 
 describe('CheckInScreen', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
     mockBookingsLookup.mockReset();
     mockCheckIn.mockReset();
     mockWaiverLookup.mockReset();
@@ -160,7 +167,7 @@ describe('CheckInScreen', () => {
 
     expect(await screen.findByText('Search')).toBeTruthy();
     expect(screen.getByText('Select')).toBeTruthy();
-    expect(screen.getByText('Confirm')).toBeTruthy();
+    expect(screen.getByText('Consent')).toBeTruthy();
     expect(screen.getByText('Vehicles')).toBeTruthy();
     expect(screen.getByText('Sign')).toBeTruthy();
     expect(screen.getByText('Done')).toBeTruthy();
@@ -246,7 +253,7 @@ describe('CheckInScreen', () => {
     });
   });
 
-  it('shows confirm step with booking details', async () => {
+  it('goes straight from choosing a stay to consent, with the stay shown on the results card', async () => {
     mockBookingsLookup.mockResolvedValue({ data: [mockBooking] });
 
     renderCheckIn();
@@ -254,24 +261,21 @@ describe('CheckInScreen', () => {
     fireEvent.changeText(screen.getByPlaceholderText('e.g. Smith'), 'Smith');
     fireEvent.press(screen.getByText('Search Reservation'));
 
-    await waitFor(() => {
-      expect(screen.getByText('Jane Smith')).toBeTruthy();
-    });
-
+    expect(await screen.findByText(/1 adult · Cabin A/)).toBeTruthy();
     fireEvent.press(screen.getByText('Jane Smith'));
 
-    await waitFor(() => {
-      expect(screen.getByText('Does this look correct?')).toBeTruthy();
-    });
+    expect(await screen.findByText('Signing electronically')).toBeTruthy();
+    expect(screen.queryByText('Does this look correct?')).toBeNull();
+  });
 
-    expect(screen.getByText('Primary Guest')).toBeTruthy();
-    expect(screen.getByText('Jane Smith')).toBeTruthy();
-    expect(screen.getByText('Looks Good, Continue')).toBeTruthy();
+  it('lets the guest go back and pick a different stay from consent', async () => {
+    await openConsent();
+    fireEvent.press(screen.getByText('Not your stay? Choose another'));
+    expect(await screen.findByText('Select your stay:')).toBeTruthy();
   });
 
   it('asks for consent to sign electronically before anything else', async () => {
-    await openConfirm();
-    fireEvent.press(screen.getByText('Looks Good, Continue'));
+    await openConsent();
 
     expect(await screen.findByText('Signing electronically')).toBeTruthy();
     expect(screen.getByText(/same legal effect as a handwritten signature/)).toBeTruthy();
@@ -281,8 +285,7 @@ describe('CheckInScreen', () => {
   });
 
   it('offers the paper book when electronic signing is declined', async () => {
-    await openConfirm();
-    fireEvent.press(screen.getByText('Looks Good, Continue'));
+    await openConsent();
     fireEvent.press(await screen.findByText('Use the paper book'));
 
     expect(await screen.findByText('No problem — use the paper book')).toBeTruthy();
@@ -301,9 +304,45 @@ describe('CheckInScreen', () => {
     expect(screen.queryByText(/I agree to the property rules and acknowledge/)).toBeNull();
   });
 
+  it('shows remembered vehicles preselected, so returning guests only tap Continue', async () => {
+    await AsyncStorage.setItem(
+      'saved-vehicles:v1',
+      JSON.stringify({
+        backend: null,
+        owners: {
+          'member:m1': [
+            {
+              id: 'suv|gray|subaru outback',
+              type: 'SUV',
+              color: 'Gray',
+              make: 'Subaru Outback',
+              lastUsedAt: Date.now(),
+            },
+          ],
+        },
+      })
+    );
+    await openConsent();
+    fireEvent.press(screen.getByText('I consent — continue'));
+
+    expect(await screen.findByText('Your vehicles · tap to include')).toBeTruthy();
+    const card = screen.getByLabelText('Gray Subaru Outback SUV');
+    expect(card.props.accessibilityState).toMatchObject({ checked: true });
+    // No blank form in the way; adding a different car is opt-in.
+    expect(screen.queryByText('Vehicle 1')).toBeNull();
+
+    fireEvent.press(card);
+    expect(screen.getByLabelText('Gray Subaru Outback SUV').props.accessibilityState).toMatchObject(
+      { checked: false }
+    );
+
+    fireEvent.press(screen.getByText('+ Add a different vehicle'));
+    expect(await screen.findByText('Vehicle 1')).toBeTruthy();
+  });
+
   it('shows the full rules and liability release on screen and gates Continue on scrolling', async () => {
     await openVehicles();
-    fireEvent.press(screen.getByText('Continue to sign'));
+    await startMemberSigning();
 
     expect(
       await screen.findByText(/RELEASE OF LIABILITY AND WAIVER OF ORDINARY NEGLIGENCE/)
@@ -326,7 +365,7 @@ describe('CheckInScreen', () => {
       data: { id: 'ci1', checked_in_at: new Date().toISOString() },
     });
     await openVehicles();
-    fireEvent.press(screen.getByText('Continue to sign'));
+    await startMemberSigning();
 
     await screen.findByText('Scroll to the bottom to continue.');
     fireEvent.scroll(screen.getByTestId('waiver-scroll'), SCROLL_TO_END);
@@ -362,12 +401,7 @@ describe('CheckInScreen', () => {
     fireEvent.press(screen.getByLabelText('Draw signature'));
     fireEvent.press(screen.getByText('I Agree & Sign'));
 
-    expect(await screen.findByText('Ready to finish')).toBeTruthy();
-    expect(screen.getByText('Jane Smith')).toBeTruthy();
-    expect(mockCheckIn).not.toHaveBeenCalled();
-
-    fireEvent.press(screen.getByText('Complete Check-In'));
-
+    // Everyone has signed, so the check-in saves by itself: no extra tap.
     await waitFor(() => {
       expect(mockCheckIn).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -409,7 +443,7 @@ describe('CheckInScreen', () => {
     });
     mockCheckIn.mockResolvedValue({ data: { id: 'ci1' } });
     await openVehicles();
-    fireEvent.press(screen.getByText('Continue to sign'));
+    await startMemberSigning();
 
     expect(await screen.findByText('Welcome back, Jane Smith')).toBeTruthy();
     expect(mockWaiverLookup).toHaveBeenCalledWith(
@@ -421,7 +455,6 @@ describe('CheckInScreen', () => {
       screen.getByLabelText('I accept the host responsibility agreement for this reservation')
     );
     fireEvent.press(screen.getByText('Check in for this stay'));
-    fireEvent.press(await screen.findByText('Complete Check-In'));
 
     await waitFor(() => expect(mockCheckIn).toHaveBeenCalledTimes(1));
     const body = mockCheckIn.mock.calls[0]![0];
@@ -435,8 +468,7 @@ describe('CheckInScreen', () => {
   });
 
   it('"Return to Home" from the paper-book screen discards the signing session', async () => {
-    await openConfirm();
-    fireEvent.press(screen.getByText('Looks Good, Continue'));
+    await openConsent();
     fireEvent.press(await screen.findByText('Use the paper book'));
     fireEvent.press(await screen.findByText('Return to Home'));
 
@@ -451,7 +483,7 @@ describe('CheckInScreen', () => {
   it('tells people their sign-in was saved when the kiosk is offline', async () => {
     mockCheckIn.mockRejectedValue(new TypeError('Network request failed'));
     await openVehicles();
-    fireEvent.press(screen.getByText('Continue to sign'));
+    await startMemberSigning();
     await screen.findByText('Scroll to the bottom to continue.');
     fireEvent.scroll(screen.getByTestId('waiver-scroll'), SCROLL_TO_END);
     fireEvent.press(screen.getByText('I’ve read it — continue'));
@@ -473,9 +505,120 @@ describe('CheckInScreen', () => {
     );
     fireEvent.press(screen.getByLabelText('Draw signature'));
     fireEvent.press(screen.getByText('I Agree & Sign'));
-    fireEvent.press(await screen.findByText('Complete Check-In'));
 
     expect(await screen.findByText(/saved on this tablet/)).toBeTruthy();
+  });
+
+  describe('who is checking in', () => {
+    const familyBooking = {
+      ...mockBooking,
+      guests_count: 2,
+      children_count: 1,
+      guests: [
+        ...mockBooking.guests,
+        { id: 'g2', first_name: 'Sam', last_name: 'Smith', is_primary: false, is_child: false },
+        { id: 'g3', first_name: 'Kid', last_name: 'Smith', is_primary: false, is_child: true },
+      ],
+    };
+
+    async function toRoster() {
+      mockBookingsLookup.mockResolvedValue({ data: [familyBooking] });
+      mockWaiverLookup.mockResolvedValue({
+        data: {
+          valid: true,
+          signed_at: '2026-06-01T12:00:00Z',
+          waiver_version: '2026-12-03.2',
+          expires_at: '2099-06-01T12:00:00Z',
+        },
+      });
+      mockCheckIn.mockResolvedValue({ data: { id: 'ci1' } });
+      renderCheckIn();
+      fireEvent.press(screen.getByText('Check in to cabin'));
+      fireEvent.changeText(screen.getByPlaceholderText('e.g. Smith'), 'Smith');
+      fireEvent.press(screen.getByText('Search Reservation'));
+      fireEvent.press(await screen.findByText('Jane Smith'));
+      expect(
+        await screen.findByText(/Everyone staying signs for themselves \(2 adults, 1 child\)/)
+      ).toBeTruthy();
+      fireEvent.press(screen.getByText('I consent — continue'));
+      fireEvent.press(await screen.findByText('Continue to sign'));
+      await screen.findByText('Who’s checking in?');
+    }
+
+    async function memberSignsViaWaiverOnFile() {
+      fireEvent.press(screen.getByText('Next: Jane Smith signs'));
+      await screen.findByText('Welcome back, Jane Smith');
+      fireEvent.press(
+        screen.getByLabelText('I accept the host responsibility agreement for this reservation')
+      );
+      fireEvent.press(screen.getByText('Check in for this stay'));
+      await screen.findByText('Who’s checking in?');
+    }
+
+    it('shows everyone on the booking and makes clear that everyone needs to sign', async () => {
+      await toRoster();
+
+      expect(
+        screen.getByText(/Everyone staying needs to sign: 3 people still need to/)
+      ).toBeTruthy();
+      expect(screen.getByText('Jane Smith')).toBeTruthy();
+      expect(screen.getByText('Sam Smith')).toBeTruthy();
+      expect(screen.getByText('Kid Smith')).toBeTruthy();
+      expect(screen.getByText('Booking member · needs to sign')).toBeTruthy();
+      expect(screen.getByText('Adult guest · needs to sign')).toBeTruthy();
+      expect(screen.getByText('Needs a parent or legal guardian to sign')).toBeTruthy();
+      // Skipping is not on offer until the member has signed.
+      expect(screen.queryByText('Some of these people aren’t here yet')).toBeNull();
+      expect(mockCheckIn).not.toHaveBeenCalled();
+    });
+
+    it('takes each person into their own sign-in and back to the list', async () => {
+      await toRoster();
+
+      fireEvent.press(screen.getByLabelText('Sam Smith signs now'));
+      expect(await screen.findByText('Have you signed in here before?')).toBeTruthy();
+      expect(screen.getByText(/Hand the tablet to Sam Smith/)).toBeTruthy();
+
+      fireEvent.press(screen.getByText('‹ Back to everyone'));
+      expect(await screen.findByText('Who’s checking in?')).toBeTruthy();
+      expect(screen.getByLabelText('Sam Smith signs now')).toBeTruthy();
+    });
+
+    it('moves the main button on to the next person who still has to sign', async () => {
+      await toRoster();
+      await memberSignsViaWaiverOnFile();
+
+      expect(screen.getByText('Waiver on file')).toBeTruthy();
+      expect(screen.getByText(/2 people still need to/)).toBeTruthy();
+      expect(screen.getByText('Next: Sam Smith signs')).toBeTruthy();
+      expect(mockCheckIn).not.toHaveBeenCalled();
+    });
+
+    it('only lets people finish without everyone after a clear warning naming who is left', async () => {
+      await toRoster();
+      await memberSignsViaWaiverOnFile();
+
+      fireEvent.press(screen.getByText('Some of these people aren’t here yet'));
+      expect(await screen.findByText('Finish without everyone?')).toBeTruthy();
+      expect(
+        screen.getByText('Everyone staying needs to sign. These people haven’t yet:')
+      ).toBeTruthy();
+      expect(screen.getByText(/• Sam Smith/)).toBeTruthy();
+      expect(screen.getByText(/• the children/)).toBeTruthy();
+      expect(mockCheckIn).not.toHaveBeenCalled();
+
+      // The easy choice is to go back and sign.
+      fireEvent.press(screen.getByText('Go back and sign'));
+      expect(await screen.findByText('Who’s checking in?')).toBeTruthy();
+      expect(mockCheckIn).not.toHaveBeenCalled();
+
+      fireEvent.press(screen.getByText('Some of these people aren’t here yet'));
+      fireEvent.press(await screen.findByText('Finish without them'));
+      await waitFor(() => expect(mockCheckIn).toHaveBeenCalledTimes(1));
+      expect(
+        await screen.findByText(/Anyone who hasn’t signed yet can sign on this tablet/)
+      ).toBeTruthy();
+    });
   });
 
   it('allows adding and removing vehicles', async () => {
@@ -491,7 +634,6 @@ describe('CheckInScreen', () => {
     });
 
     fireEvent.press(screen.getByText('Jane Smith'));
-    fireEvent.press(screen.getByText('Looks Good, Continue'));
     fireEvent.press(await screen.findByText('I consent — continue'));
 
     await waitFor(() => {

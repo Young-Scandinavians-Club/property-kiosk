@@ -99,9 +99,6 @@ async function reachConsent(result: Hook, booking: typeof mockBooking = mockBook
   act(() => {
     result.current.actions.handleSelectBooking(booking);
   });
-  act(() => {
-    result.current.actions.handleConfirmDetails();
-  });
 }
 
 async function reachSigning(result: Hook, booking: typeof mockBooking = mockBooking) {
@@ -116,7 +113,23 @@ async function reachSigning(result: Hook, booking: typeof mockBooking = mockBook
   }
 }
 
+/** The list of everyone is showing: open the first person who hasn't signed yet. */
+function openNext(result: Hook) {
+  const { currentTask, tasks, signatures, returning } = result.current.state;
+  if (currentTask) return;
+  const next = tasks.find(
+    (t) =>
+      !signatures.some((s) => s.taskKey === t.key) && !returning.some((r) => r.taskKey === t.key)
+  );
+  if (next) {
+    act(() => {
+      result.current.actions.openTask(next.key);
+    });
+  }
+}
+
 function sign(result: Hook, overrides: Partial<SignInput> = {}): string | null {
+  openNext(result);
   let error: string | null = null;
   act(() => {
     error = result.current.actions.submitSignature(signInput(overrides));
@@ -317,6 +330,138 @@ describe('useCheckIn', () => {
       });
       expect(result.current.state.vehicles).toHaveLength(1);
     });
+
+    describe('remembered vehicles', () => {
+      async function checkInWithTypedCar() {
+        mockCheckIn.mockResolvedValue({ data: { id: 'ci1' } });
+        const { result } = renderHook(() => useCheckIn());
+        await reachConsent(result);
+        act(() => {
+          result.current.actions.handleConsent();
+        });
+        act(() => {
+          result.current.actions.handleVehicleChange(0, 'type', 'SUV');
+        });
+        act(() => {
+          result.current.actions.handleVehicleChange(0, 'color', 'Gray');
+        });
+        act(() => {
+          result.current.actions.handleVehicleChange(0, 'make', 'Subaru Outback');
+        });
+        act(() => {
+          result.current.actions.beginSigning();
+        });
+        sign(result);
+        await act(async () => {
+          await result.current.actions.handleSubmit();
+        });
+        expect(result.current.state.step).toBe('success');
+      }
+
+      it('offers last stay’s car, preselected, and submits it without retyping', async () => {
+        await checkInWithTypedCar();
+        mockCheckIn.mockClear();
+
+        const { result } = renderHook(() => useCheckIn());
+        await reachConsent(result);
+        await act(async () => {});
+
+        expect(result.current.state.savedVehicles).toEqual([
+          expect.objectContaining({ type: 'SUV', color: 'Gray', make: 'Subaru Outback' }),
+        ]);
+        expect(result.current.state.selectedSavedIds).toEqual(
+          result.current.state.savedVehicles.map((v) => v.id)
+        );
+        // The blank form is hidden until the guest asks for another car.
+        expect(result.current.state.vehicles).toEqual([]);
+
+        act(() => {
+          result.current.actions.handleConsent();
+        });
+        act(() => {
+          result.current.actions.beginSigning();
+        });
+        sign(result);
+        await act(async () => {
+          await result.current.actions.handleSubmit();
+        });
+
+        expect(mockCheckIn.mock.calls[0]![0].vehicles).toEqual([
+          { type: 'SUV', color: 'Gray', make: 'Subaru Outback' },
+        ]);
+      });
+
+      it('leaves a remembered car out when deselected, and does not register it twice when retyped', async () => {
+        await checkInWithTypedCar();
+        mockCheckIn.mockClear();
+
+        const { result } = renderHook(() => useCheckIn());
+        await reachConsent(result);
+        await act(async () => {});
+        const [saved] = result.current.state.savedVehicles;
+
+        act(() => {
+          result.current.actions.toggleSavedVehicle(saved!.id);
+        });
+        expect(result.current.state.selectedSavedIds).toEqual([]);
+
+        act(() => {
+          result.current.actions.toggleSavedVehicle(saved!.id);
+        });
+        act(() => {
+          result.current.actions.handleAddVehicle();
+        });
+        act(() => {
+          result.current.actions.handleVehicleChange(0, 'type', 'suv');
+        });
+        act(() => {
+          result.current.actions.handleVehicleChange(0, 'color', 'gray');
+        });
+        act(() => {
+          result.current.actions.handleVehicleChange(0, 'make', 'subaru outback');
+        });
+        act(() => {
+          result.current.actions.handleConsent();
+        });
+        act(() => {
+          result.current.actions.beginSigning();
+        });
+        sign(result);
+        await act(async () => {
+          await result.current.actions.handleSubmit();
+        });
+
+        expect(mockCheckIn.mock.calls[0]![0].vehicles).toHaveLength(1);
+      });
+
+      it('allows removing the last form when remembered cars stand in for it', async () => {
+        await checkInWithTypedCar();
+
+        const { result } = renderHook(() => useCheckIn());
+        await reachConsent(result);
+        await act(async () => {});
+        act(() => {
+          result.current.actions.handleAddVehicle();
+        });
+        act(() => {
+          result.current.actions.handleRemoveVehicle(0);
+        });
+        expect(result.current.state.vehicles).toEqual([]);
+      });
+
+      it('does not offer remembered cars to someone else', async () => {
+        await checkInWithTypedCar();
+
+        const { result } = renderHook(() => useCheckIn());
+        await reachConsent(result, {
+          ...mockBooking,
+          member: { ...mockBooking.member, id: 'someone-else' },
+        });
+        await act(async () => {});
+        expect(result.current.state.savedVehicles).toEqual([]);
+        expect(result.current.state.vehicles).toHaveLength(1);
+      });
+    });
   });
 
   describe('beginSigning', () => {
@@ -329,7 +474,6 @@ describe('useCheckIn', () => {
       expect(waiver).not.toBeNull();
       expect(waiver!.sha256).toBe(sha256Hex(waiver!.text));
       expect(tasks.map((t) => t.role)).toEqual(['member']);
-      expect(tasks[0]?.canSkip).toBe(false);
     });
 
     it('asks every adult guest to sign for themselves and adds a guardian block for children', async () => {
@@ -373,10 +517,10 @@ describe('useCheckIn', () => {
       expect(sign(result, { email: 'nope' })).toMatch(/email/);
       expect(sign(result, { wantsCopy: true })).toMatch(/Enter your email/);
       expect(result.current.state.signatures).toHaveLength(0);
-      expect(result.current.state.taskIndex).toBe(0);
+      expect(result.current.state.currentTask?.key).toBe('member');
     });
 
-    it('records the signature, advances, and shows the review when done', async () => {
+    it('records the signature and goes back to the list of everyone', async () => {
       const { result } = renderHook(() => useCheckIn());
       await reachSigning(result);
 
@@ -388,6 +532,8 @@ describe('useCheckIn', () => {
       expect(sig?.receiptEmail).toBe('jane@example.com');
       expect(new Date(sig!.signedAt).toISOString()).toBe(sig!.signedAt);
       expect(result.current.state.currentTask).toBeNull();
+      expect(result.current.state.roster.memberDone).toBe(true);
+      expect(result.current.state.roster.allDone).toBe(true);
     });
 
     it('requires a way to reach adult guests (email or phone)', async () => {
@@ -405,7 +551,9 @@ describe('useCheckIn', () => {
       await reachSigning(result, familyBooking);
       sign(result);
       act(() => {
-        result.current.actions.skipTask();
+        result.current.actions.openTask(
+          result.current.state.tasks.find((t) => t.role === 'parent_guardian')!.key
+        );
       });
 
       const guardian: Partial<SignInput> = {
@@ -455,35 +603,126 @@ describe('useCheckIn', () => {
         })
       ).toBeNull();
 
-      expect(result.current.state.currentTask?.role).toBe('parent_guardian');
+      // Back on the list, with a parent/guardian still to sign for the second child.
+      expect(result.current.state.currentTask).toBeNull();
       expect(result.current.state.uncoveredMinors.map((m) => m.key)).toEqual(['child-c2']);
+      expect(result.current.state.roster.guardianTaskKey).toBe('guardian-3');
     });
   });
 
-  describe('skipTask', () => {
-    it('never lets the member skip', async () => {
+  describe('who is checking in', () => {
+    it('lists everyone on the booking, with the member first and nobody signed yet', async () => {
       const { result } = renderHook(() => useCheckIn());
-      await reachSigning(result);
+      await reachSigning(result, familyBooking);
 
-      act(() => {
-        result.current.actions.skipTask();
-      });
-
-      expect(result.current.state.taskIndex).toBe(0);
-      expect(result.current.state.skippedKeys).toEqual([]);
+      const { roster, currentTask } = result.current.state;
+      expect(currentTask).toBeNull();
+      expect(roster.adults.map((a) => [a.name, a.role, a.status])).toEqual([
+        ['Jane Smith', 'member', 'pending'],
+        ['Sam Smith', 'adult_guest', 'pending'],
+      ]);
+      expect(roster.children.map((c) => [c.name, c.covered])).toEqual([['Kid Smith', false]]);
+      expect(roster.nextName).toBe('Jane Smith');
+      expect(roster.memberDone).toBe(false);
+      expect(roster.allDone).toBe(false);
+      expect(roster.waiting).toBe(3);
     });
 
-    it('lets guests who have not arrived yet sign later', async () => {
+    it('moves each person to done as they sign, and children once a guardian signs for them', async () => {
+      const { result } = renderHook(() => useCheckIn());
+      await reachSigning(result, familyBooking);
+
+      sign(result);
+      expect(result.current.state.roster.adults[0]).toMatchObject({ status: 'signed', done: true });
+      expect(result.current.state.roster.memberDone).toBe(true);
+      expect(result.current.state.roster.nextName).toBe('Sam Smith');
+
+      sign(result, { fullName: 'Sam Smith', phone: '530-555-0100' });
+      expect(result.current.state.roster.nextName).toBe('a parent or legal guardian');
+      expect(result.current.state.roster.waiting).toBe(1);
+
+      sign(result, {
+        role: 'parent_guardian',
+        fullName: 'Pat Parent',
+        phone: '530-555-0101',
+        minors: [{ key: 'child-g3', first_name: 'Kid', last_name: 'Smith' }],
+      });
+      expect(result.current.state.roster.children[0]).toMatchObject({
+        covered: true,
+        coveredBy: 'Pat Parent',
+      });
+      expect(result.current.state.roster.allDone).toBe(true);
+      expect(result.current.state.roster.nextTaskKey).toBeNull();
+    });
+
+    it('opens a person from the list and returns without recording anything', async () => {
+      const { result } = renderHook(() => useCheckIn());
+      await reachSigning(result, familyBooking);
+
+      act(() => {
+        result.current.actions.openTask('adult-g2');
+      });
+      expect(result.current.state.currentTask?.key).toBe('adult-g2');
+
+      act(() => {
+        result.current.actions.closeTask();
+      });
+      expect(result.current.state.currentTask).toBeNull();
+      expect(result.current.state.signatures).toEqual([]);
+      expect(result.current.state.roster.adults.every((a) => a.status === 'pending')).toBe(true);
+    });
+
+    it('ignores a request to open someone who is not on the booking', async () => {
+      const { result } = renderHook(() => useCheckIn());
+      await reachSigning(result);
+      act(() => {
+        result.current.actions.openTask('nobody');
+      });
+      expect(result.current.state.currentTask).toBeNull();
+    });
+
+    it('counts a returning adult with a waiver on file as done', async () => {
+      mockWaiverLookup.mockResolvedValue({
+        data: {
+          valid: true,
+          signed_at: '2026-06-01T12:00:00Z',
+          waiver_version: '2026-12-03.2',
+          expires_at: '2099-06-01T12:00:00Z',
+        },
+      });
+      const { result } = renderHook(() => useCheckIn());
+      await reachSigning(result);
+      openNext(result);
+      act(() => {
+        result.current.actions.submitReturning(
+          { fullName: 'Jane Smith', email: '', phone: '', hostAgreementAcknowledged: true },
+          {
+            status: 'valid',
+            waiverVersion: '2026-12-03.2',
+            signedAt: '2026-06-01T12:00:00Z',
+            expiresAt: '2099-06-01T12:00:00Z',
+          }
+        );
+      });
+      expect(result.current.state.roster.adults[0]).toMatchObject({
+        status: 'on_file',
+        done: true,
+      });
+      expect(result.current.state.roster.allDone).toBe(true);
+    });
+
+    it('can still check in with the member alone, leaving the others to sign on arrival', async () => {
+      mockCheckIn.mockResolvedValue({ data: { id: 'ci1' } });
       const { result } = renderHook(() => useCheckIn());
       await reachSigning(result, familyBooking);
       sign(result);
 
-      act(() => {
-        result.current.actions.skipTask();
+      expect(result.current.state.roster.waiting).toBe(2);
+      await act(async () => {
+        await result.current.actions.handleSubmit();
       });
-
-      expect(result.current.state.skippedKeys).toEqual(['adult-g2']);
-      expect(result.current.state.currentTask?.role).toBe('parent_guardian');
+      expect(result.current.state.step).toBe('success');
+      expect(result.current.state.roster.waiting).toBe(2);
     });
   });
 
@@ -708,6 +947,29 @@ describe('useCheckIn', () => {
       });
     });
 
+    it('gives up on a slow waiver lookup after a few seconds so the person can just sign', async () => {
+      mockWaiverLookup.mockReturnValue(new Promise(() => {}));
+      const { result } = renderHook(() => useCheckIn());
+      await reachSigning(result);
+
+      jest.useFakeTimers();
+      try {
+        let outcome: unknown;
+        await act(async () => {
+          const pending = result.current.actions.lookupCoverage(result.current.state.tasks[0]!, {
+            fullName: 'Jane Smith',
+            email: '',
+            phone: '',
+          });
+          jest.advanceTimersByTime(6_100);
+          outcome = await pending;
+        });
+        expect(outcome).toEqual({ status: 'unavailable' });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('looks guests up by name plus the contact they typed', async () => {
       mockWaiverLookup.mockResolvedValue({ data: { valid: false, reason: 'outdated' } });
       const { result } = renderHook(() => useCheckIn());
@@ -778,6 +1040,7 @@ describe('useCheckIn', () => {
       };
 
       let error: string | null = null;
+      openNext(result);
       act(() => {
         error = result.current.actions.submitReturning(
           form({ hostAgreementAcknowledged: false }),
@@ -786,6 +1049,7 @@ describe('useCheckIn', () => {
       });
       expect(error).toMatch(/host responsibility/);
 
+      openNext(result);
       act(() => {
         error = result.current.actions.submitReturning(form(), outcome);
       });
@@ -797,10 +1061,12 @@ describe('useCheckIn', () => {
         waiverVersion: 'v',
       });
 
+      openNext(result);
       act(() => {
         error = result.current.actions.submitReturning(form({ fullName: 'Sam Smith' }), outcome);
       });
       expect(error).toMatch(/email or phone/);
+      openNext(result);
       act(() => {
         error = result.current.actions.submitReturning(
           form({ fullName: 'Sam Smith', email: 'sam@example.com' }),
@@ -816,6 +1082,7 @@ describe('useCheckIn', () => {
       await reachSigning(result);
 
       let error: string | null = null;
+      openNext(result);
       act(() => {
         error = result.current.actions.submitReturning(form(), {
           status: 'valid',
@@ -834,6 +1101,7 @@ describe('useCheckIn', () => {
       const { result } = renderHook(() => useCheckIn());
       await reachSigning(result);
 
+      openNext(result);
       act(() => {
         result.current.actions.submitReturning(form({ email: 'jane@example.com' }), {
           status: 'valid',
@@ -866,6 +1134,7 @@ describe('useCheckIn', () => {
       const { result } = renderHook(() => useCheckIn());
       await reachSigning(result, { ...mockBooking, checked_in: true });
 
+      openNext(result);
       act(() => {
         result.current.actions.submitReturning(
           form({ fullName: 'Late Guest', email: 'late@example.com' }),

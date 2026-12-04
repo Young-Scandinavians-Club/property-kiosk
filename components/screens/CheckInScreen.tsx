@@ -1,6 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -23,6 +22,7 @@ import { getSelectedProperty } from '@/api';
 import type { Booking } from '@/api';
 import { markdownStyles } from '@/components/markdownStyles';
 import type { RootStackParamList } from '@/components/navigation/types';
+import { PartyRoster } from '@/components/PartyRoster';
 import { KioskScreen } from '@/components/screens/KioskScreen';
 import { SignFlow, SignReview } from '@/components/SignFlow';
 import {
@@ -38,7 +38,9 @@ import { VehicleIcon } from '@/components/VehicleIcon';
 import { useCheckIn } from '@/hooks/useCheckIn';
 import type { Step, VehicleForm } from '@/hooks/useCheckIn';
 import { parseDateOnly } from '@/lib/dateOnly';
+import type { SavedVehicle } from '@/lib/savedVehicles';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
+import { getVehicleColorHex } from '@/lib/vehicleColors';
 import { ELECTRONIC_CONSENT_SECTION, buildHostAgreement, buildWaiverDocument } from '@/lib/waiver';
 
 const VEHICLE_TYPES: { value: string; label: string }[] = [
@@ -66,36 +68,10 @@ const VEHICLE_COLORS: { value: string; hex: string }[] = [
   { value: 'Pink', hex: '#ec4899' },
 ];
 
-function DetailRow({
-  label,
-  value,
-  isLast = false,
-}: {
-  label: string;
-  value: string | ReactNode;
-  isLast?: boolean;
-}) {
-  return (
-    <>
-      <View className="flex-row items-start justify-between px-6 py-5">
-        <Text className="text-base font-medium text-zinc-500">{label}</Text>
-        <View className="flex-1 items-end pl-4">
-          {typeof value === 'string' ? (
-            <Text className="text-right text-lg font-semibold text-zinc-900">{value}</Text>
-          ) : (
-            value
-          )}
-        </View>
-      </View>
-      {!isLast && <View className="mx-6 h-[1px] bg-zinc-100" />}
-    </>
-  );
-}
-
 const CHECK_IN_STEPS: { id: Step; label: string }[] = [
   { id: 'search', label: 'Search' },
   { id: 'results', label: 'Select' },
-  { id: 'confirm', label: 'Confirm' },
+  { id: 'consent', label: 'Consent' },
   { id: 'vehicles', label: 'Vehicles' },
   { id: 'sign', label: 'Sign' },
   { id: 'success', label: 'Done' },
@@ -105,9 +81,8 @@ const CHECK_IN_STEPS: { id: Step; label: string }[] = [
 const CRUMB_FOR_STEP: Record<Step, Step> = {
   search: 'search',
   results: 'results',
-  confirm: 'confirm',
-  consent: 'confirm',
-  paper: 'confirm',
+  consent: 'consent',
+  paper: 'consent',
   vehicles: 'vehicles',
   sign: 'sign',
   success: 'success',
@@ -135,7 +110,7 @@ function CheckInStepper({ currentStep }: { currentStep: Step }) {
                 <Animated.View
                   // Re-keyed on status so a node pops when it becomes current / done.
                   key={`${id}-${isCompleted ? 'done' : isCurrent ? 'current' : 'todo'}`}
-                  entering={ZoomIn.springify().damping(14)}
+                  entering={ZoomIn.springify().damping(20)}
                   className={`h-10 w-10 items-center justify-center rounded-full ${
                     isCompleted
                       ? 'bg-blue-600'
@@ -181,6 +156,13 @@ function getMemberDisplayName(member: Booking['member']): string {
     return `${member.first_name} ${member.last_name}`.trim();
   }
   return 'Unknown';
+}
+
+/** "2 adults, 1 child" */
+function formatPartySize(b: Booking): string {
+  const adults = `${b.guests_count} adult${b.guests_count !== 1 ? 's' : ''}`;
+  if (!b.children_count) return adults;
+  return `${adults}, ${b.children_count} child${b.children_count !== 1 ? 'ren' : ''}`;
 }
 
 function formatDate(iso: string): string {
@@ -296,6 +278,48 @@ function VehicleFormCard({ index, vehicle, canRemove, onChange, onRemove }: Vehi
         </View>
       </View>
     </Card>
+  );
+}
+
+interface SavedVehicleCardProps {
+  vehicle: SavedVehicle;
+  selected: boolean;
+  onToggle: (id: string) => void;
+}
+
+/** A car registered on a past check-in: one tap to include it again. */
+function SavedVehicleCard({ vehicle, selected, onToggle }: SavedVehicleCardProps) {
+  const title = vehicle.make || vehicle.type || 'Vehicle';
+  const detail = [vehicle.color, vehicle.make ? vehicle.type : ''].filter(Boolean).join(' · ');
+  return (
+    <Pressable
+      onPress={() => onToggle(vehicle.id)}
+      accessibilityRole="checkbox"
+      accessibilityLabel={[vehicle.color, vehicle.make, vehicle.type].filter(Boolean).join(' ')}
+      accessibilityState={{ checked: selected }}
+      className={`flex-row items-center gap-4 rounded-2xl border-2 p-4 active:scale-[0.99] ${
+        selected ? 'border-blue-600 bg-blue-50' : 'border-zinc-200 bg-white'
+      }`}>
+      <View className="h-12 w-12 items-center justify-center rounded-full bg-white">
+        <VehicleIcon type={vehicle.type} size={30} color={selected ? '#0c69e9' : '#a1a1aa'} />
+      </View>
+      <View className="flex-1">
+        <Text className="text-lg font-bold text-zinc-900">{title}</Text>
+        {detail ? <Text className="mt-0.5 text-sm text-zinc-500">{detail}</Text> : null}
+      </View>
+      {vehicle.color ? (
+        <View
+          style={{ backgroundColor: getVehicleColorHex(vehicle.color) }}
+          className="h-6 w-6 rounded-full border border-zinc-200"
+        />
+      ) : null}
+      <View
+        className={`h-8 w-8 items-center justify-center rounded-full ${
+          selected ? 'bg-blue-600' : 'border-2 border-zinc-300 bg-white'
+        }`}>
+        {selected ? <CheckCircleSolidIcon color="white" size={22} /> : null}
+      </View>
+    </Pressable>
   );
 }
 
@@ -428,7 +452,7 @@ export function CheckInScreen() {
                               {formatDate(b.checkin_date)} – {formatDate(b.checkout_date)}
                             </Text>
                             <Text className="mt-1 text-sm text-zinc-500">
-                              {b.rooms.map((r) => r.name).join(', ')}
+                              {formatPartySize(b)} · {b.rooms.map((r) => r.name).join(', ')}
                             </Text>
                             {b.checked_in ? (
                               <View className="mt-2 self-start rounded-full bg-green-100 px-3 py-1">
@@ -456,71 +480,6 @@ export function CheckInScreen() {
           </Animated.View>
         )}
 
-        {state.step === 'confirm' && state.selectedBooking && (
-          <Animated.View entering={FadeInRight.duration(300)} className="flex-1">
-            <ScrollView
-              className="flex-1"
-              contentContainerStyle={scrollPadding}
-              showsVerticalScrollIndicator={false}>
-              <Column>
-                <Text className="mb-5 text-2xl font-bold text-zinc-900">
-                  Does this look correct?
-                </Text>
-                {state.mode === 'late_guest' ? (
-                  <Text className="mb-5 rounded-2xl bg-green-50 p-4 text-base text-green-900">
-                    This stay is already checked in. Continue to sign in a guest who arrived later.
-                    Every adult signs for themselves.
-                  </Text>
-                ) : null}
-
-                <Card className="overflow-hidden">
-                  <DetailRow
-                    label="Primary Guest"
-                    value={getMemberDisplayName(state.selectedBooking.member)}
-                  />
-                  <DetailRow
-                    label="Dates"
-                    value={`${formatDate(state.selectedBooking.checkin_date)} – ${formatDate(state.selectedBooking.checkout_date)}`}
-                  />
-                  <DetailRow
-                    label="Party Size"
-                    value={`${state.selectedBooking.guests_count} adult${state.selectedBooking.guests_count !== 1 ? 's' : ''}${state.selectedBooking.children_count > 0 ? `, ${state.selectedBooking.children_count} child${state.selectedBooking.children_count !== 1 ? 'ren' : ''}` : ''}`}
-                  />
-                  <DetailRow
-                    label="Rooms"
-                    value={state.selectedBooking.rooms.map((r) => r.name).join(', ')}
-                  />
-                  <DetailRow
-                    label="Reference"
-                    value={
-                      <Text className="font-mono text-lg text-zinc-900">
-                        {state.selectedBooking.reference_id}
-                      </Text>
-                    }
-                    isLast
-                  />
-                </Card>
-              </Column>
-            </ScrollView>
-
-            <ActionBar>
-              <Button
-                label="Back"
-                variant="outlined"
-                grow={1}
-                size="lg"
-                onPress={() => actions.setStep('results')}
-              />
-              <Button
-                label="Looks Good, Continue"
-                grow={2}
-                size="lg"
-                onPress={actions.handleConfirmDetails}
-              />
-            </ActionBar>
-          </Animated.View>
-        )}
-
         {state.step === 'consent' && state.selectedBooking && (
           <Animated.View entering={FadeInRight.duration(300)} className="flex-1">
             <ScrollView
@@ -528,9 +487,26 @@ export function CheckInScreen() {
               contentContainerStyle={{ ...scrollPadding, paddingBottom: 32 }}
               showsVerticalScrollIndicator={false}>
               <Column>
-                <Text className="mb-5 text-2xl font-bold text-zinc-900">
+                <Text className="text-2xl font-bold text-zinc-900">
                   {ELECTRONIC_CONSENT_SECTION.title}
                 </Text>
+                <Text className="mb-5 mt-1 text-base font-medium text-blue-700">
+                  {getMemberDisplayName(state.selectedBooking.member)} ·{' '}
+                  {formatDate(state.selectedBooking.checkin_date)} –{' '}
+                  {formatDate(state.selectedBooking.checkout_date)}
+                </Text>
+                {state.mode === 'check_in' ? (
+                  <Text className="mb-5 text-base text-zinc-600">
+                    Everyone staying signs for themselves ({formatPartySize(state.selectedBooking)}
+                    ). Parents or legal guardians sign for children.
+                  </Text>
+                ) : null}
+                {state.mode === 'late_guest' ? (
+                  <Text className="mb-5 rounded-2xl bg-green-50 p-4 text-base text-green-900">
+                    This stay is already checked in. Continue to sign in a guest who arrived later.
+                    Every adult signs for themselves.
+                  </Text>
+                ) : null}
                 <Card className="p-6">
                   <Markdown style={markdownStyles}>{ELECTRONIC_CONSENT_SECTION.body}</Markdown>
                 </Card>
@@ -556,6 +532,13 @@ export function CheckInScreen() {
                     )}
                   </View>
                 ) : null}
+                <View className="mt-4 items-center">
+                  <Button
+                    label="Not your stay? Choose another"
+                    variant="text"
+                    onPress={() => actions.setStep('results')}
+                  />
+                </View>
               </Column>
             </ScrollView>
 
@@ -619,21 +602,28 @@ export function CheckInScreen() {
                 key={state.currentTask.key}
                 waiver={state.waiver}
                 task={state.currentTask}
-                position={{ index: state.taskIndex + 1, total: state.tasks.length }}
                 uncoveredMinors={state.uncoveredMinors}
                 hostAgreement={state.hostAgreement}
                 seasonalNotice={info?.notices ?? null}
                 onLookup={actions.lookupCoverage}
                 onReturning={actions.submitReturning}
                 onSubmit={actions.submitSignature}
-                onSkip={actions.skipTask}
+                onUsePaper={actions.handleDeclineConsent}
+                onBack={state.mode === 'check_in' ? actions.closeTask : undefined}
+              />
+            ) : state.mode === 'check_in' ? (
+              <PartyRoster
+                roster={state.roster}
+                isSubmitting={state.isSubmitting}
+                error={state.submitError}
+                onOpen={actions.openTask}
+                onSubmit={actions.handleSubmit}
                 onUsePaper={actions.handleDeclineConsent}
               />
             ) : (
               <SignReview
                 signatures={state.signatures}
                 returning={state.returning}
-                skipped={state.skippedKeys}
                 mode={state.mode}
                 isSubmitting={state.isSubmitting}
                 error={state.submitError}
@@ -657,12 +647,30 @@ export function CheckInScreen() {
                   Registering your vehicles helps us manage parking capacity.
                 </Text>
 
+                {state.savedVehicles.length > 0 ? (
+                  <View className="mb-5">
+                    <Text className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-500">
+                      Your vehicles · tap to include
+                    </Text>
+                    <View className="gap-3">
+                      {state.savedVehicles.map((v) => (
+                        <SavedVehicleCard
+                          key={v.id}
+                          vehicle={v}
+                          selected={state.selectedSavedIds.includes(v.id)}
+                          onToggle={actions.toggleSavedVehicle}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+
                 {state.vehicles.map((v, i) => (
                   <VehicleFormCard
                     key={i}
                     index={i}
                     vehicle={v}
-                    canRemove={state.vehicles.length > 1}
+                    canRemove={state.vehicles.length > 1 || state.savedVehicles.length > 0}
                     onChange={actions.handleVehicleChange}
                     onRemove={actions.handleRemoveVehicle}
                   />
@@ -670,7 +678,11 @@ export function CheckInScreen() {
 
                 <View className="items-center">
                   <Button
-                    label="+ Add another vehicle"
+                    label={
+                      state.savedVehicles.length > 0
+                        ? '+ Add a different vehicle'
+                        : '+ Add another vehicle'
+                    }
                     variant="tonal"
                     onPress={actions.handleAddVehicle}
                   />
@@ -697,11 +709,11 @@ export function CheckInScreen() {
             className="flex-1 items-center justify-center px-6"
             style={{ paddingBottom: insets.bottom }}>
             <Animated.View
-              entering={FadeInDown.duration(500).springify()}
+              entering={FadeInDown.duration(500).springify().damping(20)}
               className="w-full max-w-md">
               <Card className="items-center p-8">
                 <Animated.View
-                  entering={ZoomIn.delay(150).springify().damping(10)}
+                  entering={ZoomIn.delay(150).springify().damping(16)}
                   className="mb-6 h-24 w-24 items-center justify-center rounded-full bg-green-100">
                   <CheckCircleSolidIcon color="#16a34a" size={56} />
                 </Animated.View>
@@ -719,7 +731,7 @@ export function CheckInScreen() {
                     upload automatically when the internet is back.
                   </Text>
                 ) : null}
-                {state.skippedKeys.length > 0 ? (
+                {state.roster.waiting > 0 ? (
                   <Text className="mt-4 text-center text-sm text-zinc-500">
                     Anyone who hasn’t signed yet can sign on this tablet when they arrive: tap Check
                     in, search the booking’s last name, and choose the stay.

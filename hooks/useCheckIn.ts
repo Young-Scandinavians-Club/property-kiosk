@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { api } from '@/api';
 import type {
@@ -16,6 +16,16 @@ import { enqueue, isRetryableError } from '@/lib/checkInQueue';
 import type { QueuedPayload } from '@/lib/checkInQueue';
 import { getKioskDeviceId } from '@/lib/deviceId';
 import { makeId } from '@/lib/ids';
+import { buildRoster } from '@/lib/roster';
+import {
+  isBlankVehicle,
+  loadSavedVehicles,
+  mostRecentIds,
+  rememberVehicles,
+  vehicleKey,
+  vehicleOwnerKey,
+} from '@/lib/savedVehicles';
+import type { SavedVehicle } from '@/lib/savedVehicles';
 import {
   buildAdultTasks,
   buildMinors,
@@ -28,8 +38,7 @@ import type { Minor, ReturningInputForm, SignInput, SignerRole, SigningTask } fr
 import { buildHostAgreement, buildWaiverDocument } from '@/lib/waiver';
 import type { HostAgreementDocument, WaiverDocument } from '@/lib/waiver';
 
-export type Step =
-  'search' | 'results' | 'confirm' | 'consent' | 'paper' | 'vehicles' | 'sign' | 'success';
+export type Step = 'search' | 'results' | 'consent' | 'paper' | 'vehicles' | 'sign' | 'success';
 
 /** `check_in`: first arrival of a party. `late_guest`: someone joining an already checked-in stay. */
 export type Mode = 'check_in' | 'late_guest';
@@ -130,6 +139,8 @@ function toReturningInput(r: ReturningCapture, kioskDeviceId: string): Returning
 
 /** How long to wait on the server before trying the copy saved on this tablet. */
 const LOOKUP_TIMEOUT_MS = 10_000;
+/** Checking for an earlier waiver is a nicety: on a slow link, give up fast and let them sign. */
+const COVERAGE_TIMEOUT_MS = 6_000;
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -168,16 +179,22 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
   const [resultsFromSavedCopy, setResultsFromSavedCopy] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [mode, setMode] = useState<Mode>('check_in');
+  /** Cars typed in for this stay (on top of any picked from `savedVehicles`). */
   const [vehicles, setVehicles] = useState<VehicleForm[]>([{ ...emptyVehicle }]);
+  /** Cars this booking holder registered on this tablet before. */
+  const [savedVehicles, setSavedVehicles] = useState<SavedVehicle[]>([]);
+  const [selectedSavedIds, setSelectedSavedIds] = useState<string[]>([]);
+  /** Guards against a slow load for a previous booking landing on the current one. */
+  const vehicleLoadToken = useRef(0);
 
   // Signing
   const [waiver, setWaiver] = useState<WaiverDocument | null>(null);
   const [hostAgreement, setHostAgreement] = useState<HostAgreementDocument | null>(null);
   const [returning, setReturning] = useState<ReturningCapture[]>([]);
   const [tasks, setTasks] = useState<SigningTask[]>([]);
-  const [taskIndex, setTaskIndex] = useState(0);
+  /** The person currently signing; null while the "who's checking in" list is showing. */
+  const [activeTaskKey, setActiveTaskKey] = useState<string | null>(null);
   const [signatures, setSignatures] = useState<CapturedSignature[]>([]);
-  const [skippedKeys, setSkippedKeys] = useState<string[]>([]);
   const [minors, setMinors] = useState<Minor[]>([]);
   const [coveredMinorKeys, setCoveredMinorKeys] = useState<string[]>([]);
   const [clientCheckInId, setClientCheckInId] = useState('');
@@ -227,14 +244,27 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
   }, [lastName]);
 
   const handleSelectBooking = useCallback((booking: Booking) => {
+    const lateGuest = booking.checked_in;
     setSelectedBooking(booking);
-    setMode(booking.checked_in ? 'late_guest' : 'check_in');
-    setStep('confirm');
-  }, []);
-
-  const handleConfirmDetails = useCallback(() => {
-    setStep('consent');
+    setMode(lateGuest ? 'late_guest' : 'check_in');
     setSubmitError(null);
+    setStep('consent');
+
+    // Look up cars this holder registered before, while they read the consent
+    // text. Late guests don't register vehicles, so skip the lookup for them.
+    const token = ++vehicleLoadToken.current;
+    setSavedVehicles([]);
+    setSelectedSavedIds([]);
+    setVehicles([{ ...emptyVehicle }]);
+    if (lateGuest) return;
+    void loadSavedVehicles(vehicleOwnerKey(booking)).then((saved) => {
+      if (token !== vehicleLoadToken.current || saved.length === 0) return;
+      setSavedVehicles(saved);
+      // Same car(s) as last time are the likely answer: preselect them, and
+      // hide the blank form until the guest asks to add a different one.
+      setSelectedSavedIds(mostRecentIds(saved));
+      setVehicles((current) => (current.every(isBlankVehicle) ? [] : current));
+    });
   }, []);
 
   const handleDeclineConsent = useCallback(() => setStep('paper'), []);
@@ -260,11 +290,17 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
 
   const handleRemoveVehicle = useCallback(
     (index: number) => {
-      if (vehicles.length <= 1) return;
+      // The last blank form stays unless saved cars can stand in for it.
+      if (vehicles.length <= 1 && savedVehicles.length === 0) return;
       setVehicles((v) => v.filter((_, i) => i !== index));
     },
-    [vehicles.length]
+    [vehicles.length, savedVehicles.length]
   );
+
+  /** Tap a remembered car to include it in (or leave it out of) this check-in. */
+  const toggleSavedVehicle = useCallback((id: string) => {
+    setSelectedSavedIds((ids) => (ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]));
+  }, []);
 
   /** Freeze the waiver text and build the list of people who need to sign. */
   const beginSigning = useCallback(() => {
@@ -282,8 +318,8 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
     setMinors(bookingMinors);
     setCoveredMinorKeys([]);
     setSignatures([]);
-    setSkippedKeys([]);
-    setTaskIndex(0);
+    // A late arrival goes straight to signing; a check-in starts on the list of everyone.
+    setActiveTaskKey(mode === 'late_guest' ? 'late-1' : null);
     setClientCheckInId(makeId('ci-'));
     setSubmitError(null);
     setTasks(
@@ -308,7 +344,7 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
   /** Record one person's signature. Returns an error message, or null on success. */
   const submitSignature = useCallback(
     (input: SignInput): string | null => {
-      const task = tasks[taskIndex];
+      const task = tasks.find((t) => t.key === activeTaskKey);
       if (!task || !waiver) return 'Nothing to sign right now.';
 
       const role: SignerRole = task.allowRoleChoice ? input.role : task.role;
@@ -346,19 +382,22 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
         }
       }
 
-      setTaskIndex((i) => i + 1);
+      setActiveTaskKey(null);
       return null;
     },
-    [tasks, taskIndex, waiver, hostAgreement, mode, minors, coveredMinorKeys]
+    [tasks, activeTaskKey, waiver, hostAgreement, mode, minors, coveredMinorKeys]
   );
 
-  /** Someone isn't here yet: they can sign when they arrive (late-arrival flow). */
-  const skipTask = useCallback(() => {
-    const task = tasks[taskIndex];
-    if (!task || !task.canSkip) return;
-    setSkippedKeys((k) => [...k, task.key]);
-    setTaskIndex((i) => i + 1);
-  }, [tasks, taskIndex]);
+  /** Open one person's signing flow from the list of everyone. */
+  const openTask = useCallback(
+    (key: string) => {
+      if (tasks.some((t) => t.key === key)) setActiveTaskKey(key);
+    },
+    [tasks]
+  );
+
+  /** Back to the list of everyone without recording anything. */
+  const closeTask = useCallback(() => setActiveTaskKey(null), []);
 
   /**
    * Ask the server whether this adult already has a waiver that is still valid
@@ -386,7 +425,10 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
             };
 
       try {
-        const res = await api.waiverLookup({ ...body, property: selectedBooking.property });
+        const res = await withTimeout(
+          api.waiverLookup({ ...body, property: selectedBooking.property }),
+          COVERAGE_TIMEOUT_MS
+        );
         const data = res.data;
         return data.valid
           ? {
@@ -409,7 +451,7 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
       form: ReturningInputForm,
       outcome: Extract<CoverageOutcome, { status: 'valid' }>
     ): string | null => {
-      const task = tasks[taskIndex];
+      const task = tasks.find((t) => t.key === activeTaskKey);
       if (!task) return 'Nothing to confirm right now.';
       // The arrival is stamped now, so the waiver must still be valid now.
       if (Date.parse(outcome.expiresAt) <= Date.now()) {
@@ -438,16 +480,18 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
           signedOn: outcome.signedAt,
         },
       ]);
-      setTaskIndex((i) => i + 1);
+      setActiveTaskKey(null);
       return null;
     },
-    [tasks, taskIndex, mode, hostAgreement]
+    [tasks, activeTaskKey, mode, hostAgreement]
   );
 
   /** Late-arrival mode: add one more person before submitting. */
   const addAnotherSigner = useCallback(() => {
-    setTasks((t) => [...t, lateGuestTask(t.length + 1)]);
-  }, []);
+    const next = lateGuestTask(tasks.length + 1);
+    setTasks((t) => [...t, next]);
+    setActiveTaskKey(next.key);
+  }, [tasks.length]);
 
   const handleSubmit = useCallback(async () => {
     if (!selectedBooking || !waiver) return;
@@ -473,12 +517,19 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
     const returningInputs = returning.map((r) => toReturningInput(r, kioskDeviceId));
     const waiverPayload = { version: waiver.version, sha256: waiver.sha256, text: waiver.text };
 
-    const vehicleInputs: CheckInVehicleInput[] = vehicles
+    // Remembered cars the guest left selected, then any they typed in (a typed
+    // car that matches a remembered one is only registered once).
+    const picked = savedVehicles.filter((v) => selectedSavedIds.includes(v.id));
+    const seen = new Set<string>();
+    const vehicleInputs: CheckInVehicleInput[] = [...picked, ...vehicles]
       .map((v) => {
         const type = v.type.trim();
         const color = v.color.trim();
         const make = v.make.trim();
         if (!type && !color && !make) return null;
+        const key = vehicleKey({ type, color, make });
+        if (seen.has(key)) return null;
+        seen.add(key);
         const obj: CheckInVehicleInput = {};
         if (type) obj.type = type;
         if (color) obj.color = color;
@@ -486,6 +537,14 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
         return obj;
       })
       .filter((v): v is CheckInVehicleInput => v !== null);
+
+    const rememberCheckInVehicles = (inputs: CheckInVehicleInput[]) => {
+      if (mode !== 'check_in') return;
+      void rememberVehicles(
+        vehicleOwnerKey(selectedBooking),
+        inputs.map((v) => ({ type: v.type ?? '', color: v.color ?? '', make: v.make ?? '' }))
+      );
+    };
 
     const queued: QueuedPayload =
       mode === 'check_in'
@@ -526,6 +585,7 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
         await api.addSignatures(queued.payload);
       }
       setQueuedOffline(false);
+      rememberCheckInVehicles(vehicleInputs);
       setStep('success');
     } catch (err) {
       if (isRetryableError(err)) {
@@ -534,6 +594,7 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
         try {
           await enqueue(queued);
           setQueuedOffline(true);
+          rememberCheckInVehicles(vehicleInputs);
           setStep('success');
         } catch {
           setSubmitError(
@@ -554,6 +615,8 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
     returning,
     mode,
     vehicles,
+    savedVehicles,
+    selectedSavedIds,
     clientCheckInId,
   ]);
 
@@ -565,14 +628,16 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
     setResultsFromSavedCopy(false);
     setSelectedBooking(null);
     setMode('check_in');
+    vehicleLoadToken.current++;
     setVehicles([{ ...emptyVehicle }]);
+    setSavedVehicles([]);
+    setSelectedSavedIds([]);
     setWaiver(null);
     setHostAgreement(null);
     setReturning([]);
     setTasks([]);
-    setTaskIndex(0);
+    setActiveTaskKey(null);
     setSignatures([]);
-    setSkippedKeys([]);
     setMinors([]);
     setCoveredMinorKeys([]);
     setClientCheckInId('');
@@ -580,7 +645,11 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
     setQueuedOffline(false);
   }, []);
 
-  const currentTask = tasks[taskIndex] ?? null;
+  const currentTask = tasks.find((t) => t.key === activeTaskKey) ?? null;
+  const roster = useMemo(
+    () => buildRoster({ tasks, minors, signatures, returning }),
+    [tasks, minors, signatures, returning]
+  );
   const uncoveredMinors = useMemo(
     () => minors.filter((m) => !coveredMinorKeys.includes(m.key)),
     [minors, coveredMinorKeys]
@@ -597,14 +666,15 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
       resultsFromSavedCopy,
       selectedBooking,
       vehicles,
+      savedVehicles,
+      selectedSavedIds,
       waiver,
       hostAgreement,
       tasks,
-      taskIndex,
       currentTask,
+      roster,
       signatures,
       returning,
-      skippedKeys,
       uncoveredMinors,
       submitError,
       isSubmitting,
@@ -616,15 +686,16 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
       setSearchError,
       handleSearch,
       handleSelectBooking,
-      handleConfirmDetails,
       handleConsent,
       handleDeclineConsent,
       handleAddVehicle,
       handleVehicleChange,
       handleRemoveVehicle,
+      toggleSavedVehicle,
       beginSigning,
       submitSignature,
-      skipTask,
+      openTask,
+      closeTask,
       lookupCoverage,
       submitReturning,
       addAnotherSigner,
