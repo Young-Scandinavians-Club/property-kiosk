@@ -24,7 +24,7 @@ import { markdownStyles } from '@/components/markdownStyles';
 import type { RootStackParamList } from '@/components/navigation/types';
 import { PartyRoster } from '@/components/PartyRoster';
 import { KioskScreen } from '@/components/screens/KioskScreen';
-import { SignFlow, SignReview } from '@/components/SignFlow';
+import { SignFlow } from '@/components/SignFlow';
 import {
   ActionBar,
   Button,
@@ -609,9 +609,9 @@ export function CheckInScreen() {
                 onReturning={actions.submitReturning}
                 onSubmit={actions.submitSignature}
                 onUsePaper={actions.handleDeclineConsent}
-                onBack={state.mode === 'check_in' ? actions.closeTask : undefined}
+                onBack={actions.closeTask}
               />
-            ) : state.mode === 'check_in' ? (
+            ) : (
               <PartyRoster
                 roster={state.roster}
                 isSubmitting={state.isSubmitting}
@@ -619,16 +619,10 @@ export function CheckInScreen() {
                 onOpen={actions.openTask}
                 onSubmit={actions.handleSubmit}
                 onUsePaper={actions.handleDeclineConsent}
-              />
-            ) : (
-              <SignReview
-                signatures={state.signatures}
-                returning={state.returning}
-                mode={state.mode}
-                isSubmitting={state.isSubmitting}
-                error={state.submitError}
-                onSubmit={actions.handleSubmit}
-                onAddAnother={actions.addAnotherSigner}
+                lateGuest={state.mode === 'late_guest'}
+                hasNewSignatures={state.signatures.length + state.returning.length > 0}
+                onAddPerson={state.mode === 'late_guest' ? actions.addAnotherSigner : undefined}
+                onDone={() => navigation.popTo('Landing')}
               />
             )}
           </Animated.View>

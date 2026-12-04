@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook } from '@testing-library/react-native/pure';
 
+import type { Booking } from '@/api';
 import { useCheckIn } from '@/hooks/useCheckIn';
 import { listQueue } from '@/lib/checkInQueue';
 import { sha256Hex } from '@/lib/sha256';
@@ -88,7 +89,7 @@ function signInput(overrides: Partial<SignInput> = {}): SignInput {
 
 type Hook = ReturnType<typeof renderHook<ReturnType<typeof useCheckIn>, unknown>>['result'];
 
-async function reachConsent(result: Hook, booking: typeof mockBooking = mockBooking) {
+async function reachConsent(result: Hook, booking: Booking = mockBooking) {
   mockBookingsLookup.mockResolvedValue({ data: [booking] });
   act(() => {
     result.current.actions.setLastName('Smith');
@@ -101,7 +102,7 @@ async function reachConsent(result: Hook, booking: typeof mockBooking = mockBook
   });
 }
 
-async function reachSigning(result: Hook, booking: typeof mockBooking = mockBooking) {
+async function reachSigning(result: Hook, booking: Booking = mockBooking) {
   await reachConsent(result, booking);
   act(() => {
     result.current.actions.handleConsent();
@@ -280,7 +281,7 @@ describe('useCheckIn', () => {
       expect(result.current.state.step).toBe('vehicles');
     });
 
-    it('consenting goes straight to signing for a late arrival', async () => {
+    it('consenting goes straight to signing for a late arrival, starting on the list of everyone', async () => {
       const { result } = renderHook(() => useCheckIn());
       await reachConsent(result, { ...mockBooking, checked_in: true });
 
@@ -289,7 +290,8 @@ describe('useCheckIn', () => {
       });
 
       expect(result.current.state.step).toBe('sign');
-      expect(result.current.state.currentTask?.allowRoleChoice).toBe(true);
+      expect(result.current.state.currentTask).toBeNull();
+      expect(result.current.state.roster.adults.map((a) => a.name)).toEqual(['Jane Smith']);
     });
   });
 
@@ -1134,7 +1136,10 @@ describe('useCheckIn', () => {
       const { result } = renderHook(() => useCheckIn());
       await reachSigning(result, { ...mockBooking, checked_in: true });
 
-      openNext(result);
+      // Someone not on the booking's list is added from the list of everyone.
+      act(() => {
+        result.current.actions.addAnotherSigner();
+      });
       act(() => {
         result.current.actions.submitReturning(
           form({ fullName: 'Late Guest', email: 'late@example.com' }),
@@ -1154,6 +1159,111 @@ describe('useCheckIn', () => {
       expect(body.signatures).toEqual([]);
       expect(body.returning[0]).toMatchObject({ role: 'adult_guest', full_name: 'Late Guest' });
       expect(body.returning[0]).not.toHaveProperty('host_agreement_acknowledged');
+    });
+  });
+
+  describe('who has already signed (from the club)', () => {
+    const at = '2026-12-04T18:30:00.000Z';
+    const recorded = (status: 'signed' | 'on_file' | 'covered') => ({ status, at });
+    const checkedInFamily = {
+      ...familyBooking,
+      checked_in: true,
+      guests: [
+        { ...familyBooking.guests[0]!, waiver: recorded('signed') },
+        { ...familyBooking.guests[1]!, waiver: { status: 'pending' as const, at: null } },
+        { ...familyBooking.guests[2]!, waiver: { status: 'pending' as const, at: null } },
+      ],
+    };
+
+    it('shows a late arrival who on the booking has signed and who has not', async () => {
+      const { result } = renderHook(() => useCheckIn());
+      await reachSigning(result, checkedInFamily);
+
+      const { roster } = result.current.state;
+      expect(roster.adults.map((a) => [a.name, a.status, a.earlier])).toEqual([
+        ['Jane Smith', 'signed', true],
+        ['Sam Smith', 'pending', false],
+      ]);
+      expect(roster.children.map((c) => [c.name, c.covered])).toEqual([['Kid Smith', false]]);
+      expect(roster.nextName).toBe('Sam Smith');
+      expect(roster.waiting).toBe(2);
+    });
+
+    it('does not send people who already signed through signing again', async () => {
+      const { result } = renderHook(() => useCheckIn());
+      await reachSigning(result, {
+        ...checkedInFamily,
+        guests: [
+          { ...familyBooking.guests[0]!, waiver: recorded('signed') },
+          { ...familyBooking.guests[1]!, waiver: recorded('on_file') },
+          { ...familyBooking.guests[2]!, waiver: recorded('covered') },
+        ],
+      });
+
+      const { roster, tasks } = result.current.state;
+      expect(roster.allDone).toBe(true);
+      expect(roster.nextTaskKey).toBeNull();
+      expect(tasks.some((t) => t.role === 'parent_guardian')).toBe(false);
+    });
+
+    it('lets a late arrival sign just their own waiver with addSignatures', async () => {
+      mockAddSignatures.mockResolvedValue({ data: { id: 'ci1' } });
+      const { result } = renderHook(() => useCheckIn());
+      await reachSigning(result, checkedInFamily);
+
+      act(() => {
+        result.current.actions.openTask('adult-g2');
+      });
+      act(() => {
+        result.current.actions.submitSignature(
+          signInput({ role: 'adult_guest', fullName: 'Sam Smith', email: 'sam@example.com' })
+        );
+      });
+      await act(async () => {
+        await result.current.actions.handleSubmit();
+      });
+
+      const body = mockAddSignatures.mock.calls[0]![0];
+      expect(body.signatures).toHaveLength(1);
+      expect(body.signatures[0]).toMatchObject({ role: 'adult_guest', full_name: 'Sam Smith' });
+      expect(mockCheckIn).not.toHaveBeenCalled();
+    });
+
+    it('fills unnamed guest slots with signers who matched nobody on the list', async () => {
+      const { result } = renderHook(() => useCheckIn());
+      await reachSigning(result, {
+        ...mockBooking,
+        checked_in: true,
+        guests_count: 2,
+        guests: [{ ...mockBooking.guests[0]!, waiver: recorded('signed') }],
+        extra_signers: [{ full_name: 'Sven Holm', role: 'adult_guest', status: 'signed', at }],
+      });
+
+      expect(result.current.state.roster.adults.map((a) => [a.name, a.status, a.earlier])).toEqual([
+        ['Jane Smith', 'signed', true],
+        ['Sven Holm', 'signed', true],
+      ]);
+      expect(result.current.state.roster.allDone).toBe(true);
+    });
+
+    it('still makes the member sign on a first check-in', async () => {
+      const { result } = renderHook(() => useCheckIn());
+      await reachSigning(result, {
+        ...mockBooking,
+        guests: [{ ...mockBooking.guests[0]!, waiver: recorded('signed') }],
+      });
+
+      expect(result.current.state.roster.adults[0]).toMatchObject({
+        status: 'pending',
+        earlier: false,
+      });
+    });
+
+    it('works with older servers that send no waiver status', async () => {
+      const { result } = renderHook(() => useCheckIn());
+      await reachSigning(result, { ...familyBooking, checked_in: true });
+
+      expect(result.current.state.roster.adults.every((a) => a.status === 'pending')).toBe(true);
     });
   });
 

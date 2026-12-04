@@ -47,6 +47,19 @@ export interface BookingRoom {
   name: string;
 }
 
+/**
+ * Where a person stands on the waiver for this stay, as recorded by the club:
+ * `signed` (signed at a check-in), `on_file` (confirmed against an earlier valid
+ * waiver), `covered` (a child named on a parent/guardian signature) or `pending`.
+ */
+export type GuestWaiverStatus = 'pending' | 'signed' | 'on_file' | 'covered';
+
+export interface GuestWaiver {
+  status: GuestWaiverStatus;
+  /** When they signed / arrived; null while pending. */
+  at: string | null;
+}
+
 export interface BookingGuest {
   id: string;
   first_name: string;
@@ -54,6 +67,16 @@ export interface BookingGuest {
   is_primary: boolean;
   /** True for a minor (under 18); minors are covered by a parent/guardian signature. */
   is_child: boolean;
+  /** Absent on older servers and on offline copies saved before this existed. */
+  waiver?: GuestWaiver | null;
+}
+
+/** Someone who signed for this stay under a name that matches nobody on the guest list. */
+export interface ExtraSigner {
+  full_name: string;
+  role: string;
+  status: 'signed' | 'on_file';
+  at: string | null;
 }
 
 /** Single check-in record nested in a booking. */
@@ -80,6 +103,8 @@ export interface Booking {
   member: BookingMember | null;
   rooms: BookingRoom[];
   guests: BookingGuest[];
+  /** Signers not matched to a listed guest; they fill unnamed guest slots. */
+  extra_signers?: readonly ExtraSigner[];
   check_ins: CheckInRecord[];
   /** Vehicles from check-in; present when booking has been checked in. */
   vehicles?: readonly CheckInVehicle[];

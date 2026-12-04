@@ -13,6 +13,14 @@ interface PartyRosterProps {
   onOpen: (taskKey: string) => void;
   onSubmit: () => void;
   onUsePaper: () => void;
+  /** Someone arriving after check-in: the stay is already checked in. */
+  lateGuest?: boolean;
+  /** True once something was signed on this tablet (there is something to submit). */
+  hasNewSignatures?: boolean;
+  /** Add someone who isn't on the booking's list. */
+  onAddPerson?: (() => void) | undefined;
+  /** Leave when everyone was already signed and nothing needs saving. */
+  onDone?: () => void;
 }
 
 function Avatar({ done, label }: { done: boolean; label: string }) {
@@ -43,7 +51,9 @@ function AdultRow({
 }) {
   const detail =
     adult.status === 'signed'
-      ? 'Signed'
+      ? adult.earlier
+        ? 'Already signed for this stay'
+        : 'Signed'
       : adult.status === 'on_file'
         ? 'Waiver on file'
         : adult.role === 'member'
@@ -103,14 +113,20 @@ export function PartyRoster({
   onOpen,
   onSubmit,
   onUsePaper,
+  lateGuest = false,
+  hasNewSignatures = true,
+  onAddPerson,
+  onDone,
 }: PartyRosterProps) {
   const [confirmingLeave, setConfirmingLeave] = useState(false);
+  /** Everyone was already on record: nothing to save, just let them leave. */
+  const nothingToSave = roster.allDone && !hasNewSignatures;
 
   // Once everyone is done there is nothing left to decide: save the check-in.
   // A failure stays on this screen with the button as the retry.
   const autoSubmitted = useRef(false);
   useEffect(() => {
-    if (!roster.allDone || autoSubmitted.current) return;
+    if (!roster.allDone || nothingToSave || autoSubmitted.current) return;
     autoSubmitted.current = true;
     onSubmit();
     // Once, when the last person is done.
@@ -174,17 +190,26 @@ export function PartyRoster({
     );
   }
 
-  const nextLabel = roster.nextName ? `Next: ${roster.nextName} signs` : 'Complete Check-In';
+  const nextLabel = roster.nextName
+    ? `Next: ${roster.nextName} signs`
+    : nothingToSave
+      ? 'Done'
+      : 'Complete Check-In';
+  const canLeaveEarly = (lateGuest ? hasNewSignatures : roster.memberDone) && !roster.allDone;
 
   return (
     <View className="flex-1">
       <ScrollView className="flex-1" contentContainerStyle={{ padding: 24 }}>
         <Column>
-          <Text className="text-2xl font-bold text-zinc-900">Who’s checking in?</Text>
+          <Text className="text-2xl font-bold text-zinc-900">
+            {lateGuest ? 'Everyone on this booking' : 'Who’s checking in?'}
+          </Text>
 
           {roster.allDone ? (
             <Text className="mb-5 mt-3 rounded-2xl bg-green-50 p-4 text-base font-medium text-green-900">
-              Everyone has signed.
+              {nothingToSave
+                ? 'Everyone on this booking has already signed. There’s nothing more to do.'
+                : 'Everyone has signed.'}
             </Text>
           ) : (
             <Text className="mb-5 mt-3 rounded-2xl bg-amber-50 p-4 text-base font-medium text-amber-900">
@@ -235,7 +260,10 @@ export function PartyRoster({
           ) : null}
 
           <View className="mt-8 items-center gap-1">
-            {roster.memberDone && !roster.allDone ? (
+            {onAddPerson ? (
+              <Button variant="text" label="Someone not listed? Add them" onPress={onAddPerson} />
+            ) : null}
+            {canLeaveEarly ? (
               <Button
                 variant="text"
                 label="Some of these people aren’t here yet"
@@ -257,7 +285,13 @@ export function PartyRoster({
           size="lg"
           grow={1}
           disabled={isSubmitting}
-          onPress={() => (roster.nextTaskKey ? onOpen(roster.nextTaskKey) : onSubmit())}
+          onPress={() =>
+            roster.nextTaskKey
+              ? onOpen(roster.nextTaskKey)
+              : nothingToSave
+                ? onDone?.()
+                : onSubmit()
+          }
         />
       </ActionBar>
     </View>

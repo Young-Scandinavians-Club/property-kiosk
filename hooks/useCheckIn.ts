@@ -16,7 +16,7 @@ import { enqueue, isRetryableError } from '@/lib/checkInQueue';
 import type { QueuedPayload } from '@/lib/checkInQueue';
 import { getKioskDeviceId } from '@/lib/deviceId';
 import { makeId } from '@/lib/ids';
-import { buildRoster } from '@/lib/roster';
+import { buildPrior, buildRoster } from '@/lib/roster';
 import {
   isBlankVehicle,
   loadSavedVehicles,
@@ -314,22 +314,22 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
         ? (getHostAgreement ?? (() => buildHostAgreement(selectedBooking.property)))()
         : null
     );
+    // Everyone on the booking, checked-in stay or not: the club tells us who has
+    // already signed, so only the rest are sent through the signing flow.
+    const adultTasks = buildAdultTasks(selectedBooking);
+    const prior = buildPrior(selectedBooking, adultTasks, { includeMember: mode === 'late_guest' });
+    const alreadyCovered = bookingMinors.filter((m) => prior.coveredChildren.includes(m.key));
+    const needsGuardian = alreadyCovered.length < bookingMinors.length;
+
     setReturning([]);
     setMinors(bookingMinors);
-    setCoveredMinorKeys([]);
+    setCoveredMinorKeys(alreadyCovered.map((m) => m.key));
     setSignatures([]);
-    // A late arrival goes straight to signing; a check-in starts on the list of everyone.
-    setActiveTaskKey(mode === 'late_guest' ? 'late-1' : null);
+    // Always start on the list of everyone and who has signed.
+    setActiveTaskKey(null);
     setClientCheckInId(makeId('ci-'));
     setSubmitError(null);
-    setTasks(
-      mode === 'late_guest'
-        ? [lateGuestTask(1)]
-        : [
-            ...buildAdultTasks(selectedBooking),
-            ...(bookingMinors.length > 0 ? [guardianTask(1)] : []),
-          ]
-    );
+    setTasks([...adultTasks, ...(needsGuardian ? [guardianTask(1)] : [])]);
     setStep('sign');
   }, [selectedBooking, mode, getWaiver, getHostAgreement]);
 
@@ -373,7 +373,7 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
 
       setSignatures((prev) => [...prev, captured]);
 
-      if (role === 'parent_guardian' && mode === 'check_in') {
+      if (role === 'parent_guardian') {
         const covered = [...coveredMinorKeys, ...captured.minors.map((m) => m.key)];
         setCoveredMinorKeys(covered);
         const uncovered = minors.filter((m) => !covered.includes(m.key));
@@ -646,9 +646,16 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
   }, []);
 
   const currentTask = tasks.find((t) => t.key === activeTaskKey) ?? null;
+  const prior = useMemo(
+    () =>
+      selectedBooking
+        ? buildPrior(selectedBooking, tasks, { includeMember: mode === 'late_guest' })
+        : undefined,
+    [selectedBooking, tasks, mode]
+  );
   const roster = useMemo(
-    () => buildRoster({ tasks, minors, signatures, returning }),
-    [tasks, minors, signatures, returning]
+    () => buildRoster({ tasks, minors, signatures, returning, prior }),
+    [tasks, minors, signatures, returning, prior]
   );
   const uncoveredMinors = useMemo(
     () => minors.filter((m) => !coveredMinorKeys.includes(m.key)),
