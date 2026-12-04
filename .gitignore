@@ -25,3 +25,6 @@ modules/*/android/.cxx/
 
 # Temporary files created by Metro to check the health of the file watcher
 .metro-health-check*
+
+# Claude Code local session files (worktrees, locks, dev-server config)
+.claude/
