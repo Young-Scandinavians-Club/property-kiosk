@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,7 +14,8 @@ import {
 import { ChevronRightIcon, MagnifyingGlassIcon } from 'react-native-heroicons/outline';
 import { CheckCircleIcon as CheckCircleSolidIcon } from 'react-native-heroicons/solid';
 import Markdown from 'react-native-markdown-display';
-import Animated, { FadeIn, FadeInDown, FadeInRight } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeInRight, ZoomIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getSelectedProperty } from '@/api';
 import type { Booking } from '@/api';
@@ -23,6 +23,15 @@ import { markdownStyles } from '@/components/markdownStyles';
 import type { RootStackParamList } from '@/components/navigation/types';
 import { KioskScreen } from '@/components/screens/KioskScreen';
 import { SignFlow, SignReview } from '@/components/SignFlow';
+import {
+  ActionBar,
+  Button,
+  Card,
+  Column,
+  PLACEHOLDER_COLOR,
+  cardShadow,
+  inputClass,
+} from '@/components/ui';
 import { VehicleIcon } from '@/components/VehicleIcon';
 import { useCheckIn } from '@/hooks/useCheckIn';
 import type { Step, VehicleForm } from '@/hooks/useCheckIn';
@@ -66,17 +75,17 @@ function DetailRow({
 }) {
   return (
     <>
-      <View className="flex-row items-start justify-between px-5 py-4">
+      <View className="flex-row items-start justify-between px-6 py-5">
         <Text className="text-base font-medium text-zinc-500">{label}</Text>
         <View className="flex-1 items-end pl-4">
           {typeof value === 'string' ? (
-            <Text className="text-right text-base font-semibold text-zinc-900">{value}</Text>
+            <Text className="text-right text-lg font-semibold text-zinc-900">{value}</Text>
           ) : (
             value
           )}
         </View>
       </View>
-      {!isLast && <View className="mx-5 h-[1px] bg-zinc-100" />}
+      {!isLast && <View className="mx-6 h-[1px] bg-zinc-100" />}
     </>
   );
 }
@@ -102,57 +111,64 @@ const CRUMB_FOR_STEP: Record<Step, Step> = {
   success: 'success',
 };
 
-function CheckInBreadcrumb({ currentStep }: { currentStep: Step }) {
+/** Connected step indicator: filled nodes for done steps, a ringed node for the current one. */
+function CheckInStepper({ currentStep }: { currentStep: Step }) {
   const currentIndex = CHECK_IN_STEPS.findIndex((s) => s.id === CRUMB_FOR_STEP[currentStep]);
-
-  const stepElements = CHECK_IN_STEPS.map(({ id, label }, i) => {
-    const isCompleted = i < currentIndex;
-    const isCurrent = i === currentIndex;
-    return (
-      <View key={id} className="flex-row items-center">
-        <View className="flex-row items-center gap-2">
-          <View
-            className={`h-8 w-8 items-center justify-center rounded-full ${
-              isCompleted
-                ? 'bg-blue-600'
-                : isCurrent
-                  ? 'border-2 border-blue-600 bg-blue-600'
-                  : 'border-2 border-zinc-200 bg-white'
-            }`}>
-            {isCompleted ? (
-              <CheckCircleSolidIcon color="white" size={18} />
-            ) : (
-              <Text
-                className={`text-sm font-semibold ${isCurrent ? 'text-white' : 'text-zinc-500'}`}>
-                {i + 1}
-              </Text>
-            )}
-          </View>
-          <Text
-            className={`text-xs font-medium ${
-              isCompleted ? 'text-zinc-500' : isCurrent ? 'text-blue-600' : 'text-zinc-500'
-            }`}
-            numberOfLines={1}>
-            {label}
-          </Text>
-        </View>
-        {i < CHECK_IN_STEPS.length - 1 && (
-          <ChevronRightIcon
-            color={i < currentIndex ? '#1381fd' : '#d4d4d8'}
-            size={16}
-            style={{ marginHorizontal: 4 }}
-          />
-        )}
-      </View>
-    );
-  });
+  const lastIndex = CHECK_IN_STEPS.length - 1;
 
   return (
-    <View className="mb-6 items-center justify-center">
-      <View className="flex-row flex-wrap items-center justify-center gap-x-1 gap-y-2">
-        {stepElements}
+    <Column className="px-6 pb-5 pt-1">
+      <View className="flex-row">
+        {CHECK_IN_STEPS.map(({ id, label }, i) => {
+          const isCompleted = i < currentIndex;
+          const isCurrent = i === currentIndex;
+          return (
+            <View key={id} className="flex-1 items-center">
+              <View className="w-full flex-row items-center">
+                <View
+                  className={`h-1 flex-1 rounded-full ${
+                    i === 0 ? 'opacity-0' : i <= currentIndex ? 'bg-blue-600' : 'bg-zinc-200'
+                  }`}
+                />
+                <Animated.View
+                  // Re-keyed on status so a node pops when it becomes current / done.
+                  key={`${id}-${isCompleted ? 'done' : isCurrent ? 'current' : 'todo'}`}
+                  entering={ZoomIn.springify().damping(14)}
+                  className={`h-10 w-10 items-center justify-center rounded-full ${
+                    isCompleted
+                      ? 'bg-blue-600'
+                      : isCurrent
+                        ? 'border-4 border-blue-600 bg-white'
+                        : 'bg-zinc-200'
+                  }`}
+                  style={isCurrent ? cardShadow : undefined}>
+                  {isCompleted ? (
+                    <CheckCircleSolidIcon color="white" size={22} />
+                  ) : (
+                    <Text
+                      className={`text-sm font-bold ${isCurrent ? 'text-blue-700' : 'text-zinc-500'}`}>
+                      {i + 1}
+                    </Text>
+                  )}
+                </Animated.View>
+                <View
+                  className={`h-1 flex-1 rounded-full ${
+                    i === lastIndex ? 'opacity-0' : i < currentIndex ? 'bg-blue-600' : 'bg-zinc-200'
+                  }`}
+                />
+              </View>
+              <Text
+                className={`mt-2 text-sm ${
+                  isCurrent ? 'font-bold text-blue-700' : 'font-medium text-zinc-500'
+                }`}
+                numberOfLines={1}>
+                {label}
+              </Text>
+            </View>
+          );
+        })}
       </View>
-    </View>
+    </Column>
   );
 }
 
@@ -185,46 +201,52 @@ interface VehicleFormCardProps {
 
 function VehicleFormCard({ index, vehicle, canRemove, onChange, onRemove }: VehicleFormCardProps) {
   return (
-    <View className="mb-6 rounded-xl border border-zinc-100 bg-white p-5">
-      <View className="mb-4 flex-row items-center justify-between border-b border-zinc-100 pb-4">
-        <Text className="text-base font-bold text-zinc-900">Vehicle {index + 1}</Text>
+    <Card className="mb-5 p-6">
+      <View className="mb-5 flex-row items-center justify-between">
+        <Text className="text-lg font-bold text-zinc-900">Vehicle {index + 1}</Text>
         {canRemove && (
-          <Pressable onPress={() => onRemove(index)} hitSlop={10}>
-            <Text className="text-sm font-bold text-red-500">Remove</Text>
+          <Pressable
+            onPress={() => onRemove(index)}
+            hitSlop={10}
+            className="rounded-full bg-red-50 px-4 py-2 active:bg-red-100">
+            <Text className="text-sm font-bold text-red-600">Remove</Text>
           </Pressable>
         )}
       </View>
 
       <View className="flex-col">
-        <View className="mb-6 overflow-hidden">
+        <View className="mb-6">
           <Text className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-500">
             Type
           </Text>
           <View className="flex-row flex-wrap gap-2">
-            {VEHICLE_TYPES.map(({ value, label }) => (
-              <Pressable
-                key={value}
-                onPress={() => onChange(index, 'type', value)}
-                className={`min-w-0 flex-1 items-center justify-center gap-1 rounded-md border-2 py-2 ${
-                  vehicle.type === value
-                    ? 'border-blue-600 bg-blue-50'
-                    : 'border-zinc-100 bg-zinc-50'
-                }`}>
-                <VehicleIcon
-                  type={value as 'Sedan' | 'SUV' | 'Hatchback' | 'Pickup Truck' | 'Van'}
-                  size={24}
-                  color={vehicle.type === value ? '#1381fd' : '#a1a1aa'}
-                />
-                <Text
-                  className={`text-xs font-bold ${vehicle.type === value ? 'text-blue-600' : 'text-zinc-500'}`}>
-                  {label}
-                </Text>
-              </Pressable>
-            ))}
+            {VEHICLE_TYPES.map(({ value, label }) => {
+              const isSelected = vehicle.type === value;
+              return (
+                <Pressable
+                  key={value}
+                  onPress={() => onChange(index, 'type', value)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isSelected }}
+                  className={`min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border-2 py-3 active:scale-[0.97] ${
+                    isSelected ? 'border-blue-600 bg-blue-50' : 'border-zinc-200 bg-white'
+                  }`}>
+                  <VehicleIcon
+                    type={value as 'Sedan' | 'SUV' | 'Hatchback' | 'Pickup Truck' | 'Van'}
+                    size={26}
+                    color={isSelected ? '#0c69e9' : '#a1a1aa'}
+                  />
+                  <Text
+                    className={`text-xs font-bold ${isSelected ? 'text-blue-700' : 'text-zinc-500'}`}>
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         </View>
 
-        <View className="mb-6 overflow-hidden">
+        <View className="mb-6">
           <Text className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-500">
             Color
           </Text>
@@ -235,14 +257,23 @@ function VehicleFormCard({ index, vehicle, canRemove, onChange, onRemove }: Vehi
                 <Pressable
                   key={value}
                   onPress={() => onChange(index, 'color', value)}
+                  accessibilityRole="radio"
+                  accessibilityLabel={value}
+                  accessibilityState={{ selected: isSelected }}
                   style={[
                     styles.colorCircle,
                     isSelected ? styles.colorCircleSelected : styles.colorCircleUnselected,
                   ]}>
                   <View
                     style={{ backgroundColor: hex }}
-                    className="h-8 w-8 rounded-full border border-zinc-200"
-                  />
+                    className="h-9 w-9 items-center justify-center rounded-full border border-zinc-200">
+                    {isSelected ? (
+                      <CheckCircleSolidIcon
+                        color={value === 'White' || value === 'Yellow' ? '#0c69e9' : 'white'}
+                        size={20}
+                      />
+                    ) : null}
+                  </View>
                 </Pressable>
               );
             })}
@@ -257,17 +288,18 @@ function VehicleFormCard({ index, vehicle, canRemove, onChange, onRemove }: Vehi
             value={vehicle.make}
             onChangeText={(t) => onChange(index, 'make', t)}
             placeholder="e.g. Subaru Outback"
-            placeholderTextColor="#a1a1aa"
-            className="w-full rounded border border-zinc-300 bg-white px-4 py-3 text-base text-zinc-900 shadow-sm focus:border-blue-600"
+            placeholderTextColor={PLACEHOLDER_COLOR}
+            className={inputClass}
           />
         </View>
       </View>
-    </View>
+    </Card>
   );
 }
 
 export function CheckInScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const insets = useSafeAreaInsets();
   const property = getSelectedProperty();
   const { data: info, error: infoError, mutate: retryInfo } = usePropertyInfo(property);
   const { state, actions } = useCheckIn({
@@ -276,26 +308,35 @@ export function CheckInScreen() {
   });
   const rulesReady = !!info;
 
+  // Scroll content on steps without an action bar still has to clear the
+  // Android navigation bar (the app draws edge-to-edge).
+  const scrollPadding = {
+    paddingHorizontal: Math.max(24, insets.left, insets.right),
+    paddingTop: 8,
+    paddingBottom: 32 + insets.bottom,
+  };
+
   return (
-    <KioskScreen title="Check in">
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        className="flex-1">
-        <View className="pb-2 pt-3">
-          <CheckInBreadcrumb currentStep={state.step} />
-        </View>
+    <KioskScreen title="Check in" padded={false}>
+      <KeyboardAvoidingView behavior="padding" className="flex-1">
+        <CheckInStepper currentStep={state.step} />
 
         {state.step === 'search' && (
           <Animated.View
             entering={FadeIn.duration(300)}
-            className="flex-1 items-center justify-center px-6 pb-32">
-            <View className="mb-8 h-28 w-28 items-center justify-center rounded-full bg-blue-50">
-              <MagnifyingGlassIcon color="#1381fd" size={64} />
-            </View>
-            <Text className="mb-6 text-center text-lg text-zinc-600">
+            className="flex-1 items-center justify-center px-6 pb-16">
+            <Animated.View
+              entering={ZoomIn.springify().damping(14)}
+              className="mb-6 h-28 w-28 items-center justify-center rounded-full bg-blue-100">
+              <MagnifyingGlassIcon color="#0c69e9" size={56} />
+            </Animated.View>
+            <Text className="mb-2 text-center text-3xl font-bold text-zinc-900">
+              Find your reservation
+            </Text>
+            <Text className="mb-8 max-w-md text-center text-lg text-zinc-600">
               Enter the last name on your booking to pull up your reservation.
             </Text>
-            <View className="w-full max-w-md rounded-xl border border-zinc-100 bg-white p-6">
+            <Card className="w-full max-w-md p-6">
               <TextInput
                 value={state.lastName}
                 onChangeText={(t) => {
@@ -303,32 +344,29 @@ export function CheckInScreen() {
                   actions.setSearchError(null);
                 }}
                 placeholder="e.g. Smith"
-                placeholderTextColor="#a1a1aa"
+                placeholderTextColor={PLACEHOLDER_COLOR}
                 autoCapitalize="words"
                 autoCorrect={false}
                 editable={!state.isSearching}
                 onSubmitEditing={actions.handleSearch}
                 returnKeyType="search"
-                className="w-full rounded border border-zinc-300 bg-white px-4 py-4 text-lg text-zinc-900 shadow-sm focus:border-blue-600"
+                className={`${inputClass} text-xl`}
                 accessibilityLabel="Last name"
               />
               {state.searchError ? (
-                <Text className="mt-3 text-sm font-medium text-red-500">{state.searchError}</Text>
+                <Text className="mt-3 text-sm font-medium text-red-600">{state.searchError}</Text>
               ) : null}
-              <Pressable
-                onPress={actions.handleSearch}
-                disabled={state.isSearching}
-                className="mt-6 w-full flex-row items-center justify-center gap-2 rounded-md bg-blue-700 py-4 active:bg-blue-800 disabled:opacity-70">
-                {state.isSearching ? (
-                  <ActivityIndicator color="white" />
-                ) : (
-                  <>
-                    <MagnifyingGlassIcon color="white" size={22} />
-                    <Text className="text-lg font-bold text-white">Search Reservation</Text>
-                  </>
-                )}
-              </Pressable>
-            </View>
+              <View className="mt-5">
+                <Button
+                  label="Search Reservation"
+                  size="lg"
+                  fullWidth
+                  loading={state.isSearching}
+                  onPress={actions.handleSearch}
+                  icon={<MagnifyingGlassIcon color="white" size={22} />}
+                />
+              </View>
+            </Card>
           </Animated.View>
         )}
 
@@ -336,40 +374,55 @@ export function CheckInScreen() {
           <Animated.View entering={FadeInRight.duration(300)} className="flex-1">
             <ScrollView
               className="flex-1"
-              contentContainerStyle={{ padding: 24 }}
+              contentContainerStyle={scrollPadding}
               showsVerticalScrollIndicator={false}>
-              <Text className="mb-6 text-lg font-semibold text-zinc-800">Select your stay:</Text>
-              <View className="gap-4">
-                {state.bookings.map((b) => (
-                  <Pressable
-                    key={b.id}
-                    onPress={() => actions.handleSelectBooking(b)}
-                    className="flex-row items-center justify-between rounded-xl border border-zinc-200 bg-white p-5 shadow-sm active:bg-zinc-50">
-                    <View className="flex-1 pr-4">
-                      <Text className="text-xl font-bold text-zinc-900">
-                        {getMemberDisplayName(b.member)}
-                      </Text>
-                      <Text className="mt-1 text-base font-medium text-blue-600">
-                        {formatDate(b.checkin_date)} – {formatDate(b.checkout_date)}
-                      </Text>
-                      <Text className="mt-2 text-sm text-zinc-500">
-                        {b.rooms.map((r) => r.name).join(', ')}
-                      </Text>
-                      {b.checked_in ? (
-                        <Text className="mt-2 text-sm font-bold text-green-700">
-                          Already checked in · tap to sign in a late arrival
-                        </Text>
-                      ) : null}
-                    </View>
-                    <ChevronRightIcon color="#d4d4d8" size={24} />
-                  </Pressable>
-                ))}
-              </View>
-              <Pressable
-                onPress={() => actions.setStep('search')}
-                className="mt-8 self-center py-2">
-                <Text className="text-base font-bold text-zinc-500">Try a different name</Text>
-              </Pressable>
+              <Column>
+                <Text className="mb-5 text-2xl font-bold text-zinc-900">Select your stay:</Text>
+                <View className="gap-4">
+                  {state.bookings.map((b, i) => (
+                    <Animated.View key={b.id} entering={FadeInDown.delay(i * 70).duration(300)}>
+                      <Card className="overflow-hidden">
+                        <Pressable
+                          onPress={() => actions.handleSelectBooking(b)}
+                          android_ripple={{ color: 'rgba(12,105,233,0.12)' }}
+                          className="flex-row items-center gap-4 p-5 active:bg-blue-50">
+                          <View className="h-14 w-14 items-center justify-center rounded-full bg-blue-100">
+                            <Text className="text-xl font-bold text-blue-800">
+                              {getMemberDisplayName(b.member).charAt(0).toUpperCase()}
+                            </Text>
+                          </View>
+                          <View className="flex-1">
+                            <Text className="text-xl font-bold text-zinc-900">
+                              {getMemberDisplayName(b.member)}
+                            </Text>
+                            <Text className="mt-1 text-base font-medium text-blue-700">
+                              {formatDate(b.checkin_date)} – {formatDate(b.checkout_date)}
+                            </Text>
+                            <Text className="mt-1 text-sm text-zinc-500">
+                              {b.rooms.map((r) => r.name).join(', ')}
+                            </Text>
+                            {b.checked_in ? (
+                              <View className="mt-2 self-start rounded-full bg-green-100 px-3 py-1">
+                                <Text className="text-sm font-bold text-green-800">
+                                  Already checked in · tap to sign in a late arrival
+                                </Text>
+                              </View>
+                            ) : null}
+                          </View>
+                          <ChevronRightIcon color="#a1a1aa" size={24} />
+                        </Pressable>
+                      </Card>
+                    </Animated.View>
+                  ))}
+                </View>
+                <View className="mt-6 items-center">
+                  <Button
+                    label="Try a different name"
+                    variant="text"
+                    onPress={() => actions.setStep('search')}
+                  />
+                </View>
+              </Column>
             </ScrollView>
           </Animated.View>
         )}
@@ -378,61 +431,64 @@ export function CheckInScreen() {
           <Animated.View entering={FadeInRight.duration(300)} className="flex-1">
             <ScrollView
               className="flex-1"
-              contentContainerStyle={{ padding: 24 }}
+              contentContainerStyle={scrollPadding}
               showsVerticalScrollIndicator={false}>
-              <Text className="mb-6 text-lg font-semibold text-zinc-800">
-                Does this look correct?
-              </Text>
-              {state.mode === 'late_guest' ? (
-                <Text className="mb-6 rounded-xl bg-green-50 p-4 text-base text-green-900">
-                  This stay is already checked in. Continue to sign in a guest who arrived later.
-                  Every adult signs for themselves.
+              <Column>
+                <Text className="mb-5 text-2xl font-bold text-zinc-900">
+                  Does this look correct?
                 </Text>
-              ) : null}
+                {state.mode === 'late_guest' ? (
+                  <Text className="mb-5 rounded-2xl bg-green-50 p-4 text-base text-green-900">
+                    This stay is already checked in. Continue to sign in a guest who arrived later.
+                    Every adult signs for themselves.
+                  </Text>
+                ) : null}
 
-              <View className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
-                <DetailRow
-                  label="Primary Guest"
-                  value={getMemberDisplayName(state.selectedBooking.member)}
-                />
-                <DetailRow
-                  label="Dates"
-                  value={`${formatDate(state.selectedBooking.checkin_date)} – ${formatDate(state.selectedBooking.checkout_date)}`}
-                />
-                <DetailRow
-                  label="Party Size"
-                  value={`${state.selectedBooking.guests_count} adult${state.selectedBooking.guests_count !== 1 ? 's' : ''}${state.selectedBooking.children_count > 0 ? `, ${state.selectedBooking.children_count} child${state.selectedBooking.children_count !== 1 ? 'ren' : ''}` : ''}`}
-                />
-                <DetailRow
-                  label="Rooms"
-                  value={state.selectedBooking.rooms.map((r) => r.name).join(', ')}
-                />
-                <DetailRow
-                  label="Reference"
-                  value={
-                    <Text className="font-mono text-zinc-900">
-                      {state.selectedBooking.reference_id}
-                    </Text>
-                  }
-                  isLast
-                />
-              </View>
+                <Card className="overflow-hidden">
+                  <DetailRow
+                    label="Primary Guest"
+                    value={getMemberDisplayName(state.selectedBooking.member)}
+                  />
+                  <DetailRow
+                    label="Dates"
+                    value={`${formatDate(state.selectedBooking.checkin_date)} – ${formatDate(state.selectedBooking.checkout_date)}`}
+                  />
+                  <DetailRow
+                    label="Party Size"
+                    value={`${state.selectedBooking.guests_count} adult${state.selectedBooking.guests_count !== 1 ? 's' : ''}${state.selectedBooking.children_count > 0 ? `, ${state.selectedBooking.children_count} child${state.selectedBooking.children_count !== 1 ? 'ren' : ''}` : ''}`}
+                  />
+                  <DetailRow
+                    label="Rooms"
+                    value={state.selectedBooking.rooms.map((r) => r.name).join(', ')}
+                  />
+                  <DetailRow
+                    label="Reference"
+                    value={
+                      <Text className="font-mono text-lg text-zinc-900">
+                        {state.selectedBooking.reference_id}
+                      </Text>
+                    }
+                    isLast
+                  />
+                </Card>
+              </Column>
             </ScrollView>
 
-            <View className="border-t border-zinc-200 bg-white p-6">
-              <View className="flex-row gap-4">
-                <Pressable
-                  onPress={() => actions.setStep('results')}
-                  className="flex-1 items-center justify-center rounded-md border border-zinc-300 bg-white py-4 active:bg-zinc-50">
-                  <Text className="text-lg font-bold text-zinc-700">Back</Text>
-                </Pressable>
-                <Pressable
-                  onPress={actions.handleConfirmDetails}
-                  className="flex-[2] items-center justify-center rounded-md bg-blue-700 py-4 active:bg-blue-800">
-                  <Text className="text-lg font-bold text-white">Looks Good, Continue</Text>
-                </Pressable>
-              </View>
-            </View>
+            <ActionBar>
+              <Button
+                label="Back"
+                variant="outlined"
+                grow={1}
+                size="lg"
+                onPress={() => actions.setStep('results')}
+              />
+              <Button
+                label="Looks Good, Continue"
+                grow={2}
+                size="lg"
+                onPress={actions.handleConfirmDetails}
+              />
+            </ActionBar>
           </Animated.View>
         )}
 
@@ -440,62 +496,66 @@ export function CheckInScreen() {
           <Animated.View entering={FadeInRight.duration(300)} className="flex-1">
             <ScrollView
               className="flex-1"
-              contentContainerStyle={{ padding: 24 }}
+              contentContainerStyle={{ ...scrollPadding, paddingBottom: 32 }}
               showsVerticalScrollIndicator={false}>
-              <Text className="mb-6 text-2xl font-bold text-zinc-900">
-                {ELECTRONIC_CONSENT_SECTION.title}
-              </Text>
-              <View className="rounded-xl border border-zinc-100 bg-white p-6">
-                <Markdown style={markdownStyles}>{ELECTRONIC_CONSENT_SECTION.body}</Markdown>
-              </View>
-              {!rulesReady ? (
-                <View className="mt-6 items-center">
-                  {infoError ? (
-                    <>
-                      <Text className="text-center text-base text-red-600">
-                        We couldn’t load the property rules. Check the connection and try again, or
-                        use the paper sign-in book.
-                      </Text>
-                      <Pressable onPress={() => retryInfo()} className="mt-3 py-2">
-                        <Text className="text-base font-bold text-blue-600">Try again</Text>
-                      </Pressable>
-                    </>
-                  ) : (
-                    <>
-                      <ActivityIndicator color="#1381fd" />
-                      <Text className="mt-2 text-sm text-zinc-500">
-                        Loading the property rules…
-                      </Text>
-                    </>
-                  )}
-                </View>
-              ) : null}
+              <Column>
+                <Text className="mb-5 text-2xl font-bold text-zinc-900">
+                  {ELECTRONIC_CONSENT_SECTION.title}
+                </Text>
+                <Card className="p-6">
+                  <Markdown style={markdownStyles}>{ELECTRONIC_CONSENT_SECTION.body}</Markdown>
+                </Card>
+                {!rulesReady ? (
+                  <View className="mt-6 items-center">
+                    {infoError ? (
+                      <>
+                        <Text className="text-center text-base text-red-600">
+                          We couldn’t load the property rules. Check the connection and try again,
+                          or use the paper sign-in book.
+                        </Text>
+                        <View className="mt-3">
+                          <Button label="Try again" variant="tonal" onPress={() => retryInfo()} />
+                        </View>
+                      </>
+                    ) : (
+                      <>
+                        <ActivityIndicator color="#0c69e9" />
+                        <Text className="mt-2 text-sm text-zinc-500">
+                          Loading the property rules…
+                        </Text>
+                      </>
+                    )}
+                  </View>
+                ) : null}
+              </Column>
             </ScrollView>
 
-            <View className="border-t border-zinc-200 bg-white p-6">
-              <View className="flex-row gap-4">
-                <Pressable
-                  onPress={actions.handleDeclineConsent}
-                  className="flex-1 items-center justify-center rounded-md border border-zinc-300 bg-white py-4 active:bg-zinc-50">
-                  <Text className="text-base font-bold text-zinc-700">Use the paper book</Text>
-                </Pressable>
-                <Pressable
-                  onPress={actions.handleConsent}
-                  disabled={!rulesReady}
-                  accessibilityState={{ disabled: !rulesReady }}
-                  className="flex-[2] items-center justify-center rounded-md bg-blue-700 py-4 active:bg-blue-800 disabled:opacity-40">
-                  <Text className="text-lg font-bold text-white">I consent — continue</Text>
-                </Pressable>
-              </View>
-            </View>
+            <ActionBar>
+              <Button
+                label="Use the paper book"
+                variant="outlined"
+                grow={1}
+                size="lg"
+                onPress={actions.handleDeclineConsent}
+              />
+              <Button
+                label="I consent — continue"
+                grow={2}
+                size="lg"
+                onPress={actions.handleConsent}
+                disabled={!rulesReady}
+                accessibilityState={{ disabled: !rulesReady }}
+              />
+            </ActionBar>
           </Animated.View>
         )}
 
         {state.step === 'paper' && (
           <Animated.View
             entering={FadeIn.duration(300)}
-            className="flex-1 items-center justify-center px-6">
-            <View className="w-full max-w-md items-center rounded-xl border border-zinc-100 bg-white p-8">
+            className="flex-1 items-center justify-center px-6"
+            style={{ paddingBottom: insets.bottom }}>
+            <Card className="w-full max-w-md items-center p-8">
               <Text className="text-center text-2xl font-bold text-zinc-900">
                 No problem — use the paper book
               </Text>
@@ -505,20 +565,21 @@ export function CheckInScreen() {
                 children.
               </Text>
               <View className="mt-8 w-full gap-3">
-                <Pressable
+                <Button
+                  label="Actually, I’ll sign on the tablet"
+                  variant="outlined"
+                  size="lg"
+                  fullWidth
                   onPress={() => actions.setStep('consent')}
-                  className="w-full items-center rounded-md border border-zinc-300 bg-white px-6 py-4 active:bg-zinc-50">
-                  <Text className="text-lg font-bold text-zinc-700">
-                    Actually, I’ll sign on the tablet
-                  </Text>
-                </Pressable>
-                <Pressable
+                />
+                <Button
+                  label="Return to Home"
+                  size="lg"
+                  fullWidth
                   onPress={() => navigation.popTo('Landing')}
-                  className="w-full items-center rounded-md bg-blue-700 px-6 py-4 active:bg-blue-800">
-                  <Text className="text-lg font-bold text-white">Return to Home</Text>
-                </Pressable>
+                />
               </View>
-            </View>
+            </Card>
           </Animated.View>
         )}
 
@@ -558,89 +619,100 @@ export function CheckInScreen() {
           <Animated.View entering={FadeInRight.duration(300)} className="flex-1">
             <ScrollView
               className="flex-1"
-              contentContainerStyle={{ padding: 24, paddingBottom: 40 }}
+              contentContainerStyle={{ ...scrollPadding, paddingBottom: 32 }}
+              keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}>
-              <Text className="mb-2 text-lg font-semibold text-zinc-800">Vehicle Registration</Text>
-              <Text className="mb-6 text-sm text-zinc-500">
-                Registering your vehicles helps us manage parking capacity.
-              </Text>
+              <Column>
+                <Text className="mb-1 text-2xl font-bold text-zinc-900">Vehicle Registration</Text>
+                <Text className="mb-5 text-base text-zinc-500">
+                  Registering your vehicles helps us manage parking capacity.
+                </Text>
 
-              {state.vehicles.map((v, i) => (
-                <VehicleFormCard
-                  key={i}
-                  index={i}
-                  vehicle={v}
-                  canRemove={state.vehicles.length > 1}
-                  onChange={actions.handleVehicleChange}
-                  onRemove={actions.handleRemoveVehicle}
-                />
-              ))}
+                {state.vehicles.map((v, i) => (
+                  <VehicleFormCard
+                    key={i}
+                    index={i}
+                    vehicle={v}
+                    canRemove={state.vehicles.length > 1}
+                    onChange={actions.handleVehicleChange}
+                    onRemove={actions.handleRemoveVehicle}
+                  />
+                ))}
 
-              <Pressable onPress={actions.handleAddVehicle} className="mt-2 self-center py-2">
-                <Text className="text-base font-bold text-blue-600">+ Add another vehicle</Text>
-              </Pressable>
+                <View className="items-center">
+                  <Button
+                    label="+ Add another vehicle"
+                    variant="tonal"
+                    onPress={actions.handleAddVehicle}
+                  />
+                </View>
+              </Column>
             </ScrollView>
 
-            <View className="border-t border-zinc-200 bg-white p-6">
-              <View className="flex-row gap-4">
-                <Pressable
-                  onPress={() => actions.setStep('consent')}
-                  className="flex-1 items-center justify-center rounded-md border border-zinc-300 bg-white py-4 active:bg-zinc-50">
-                  <Text className="text-lg font-bold text-zinc-700">Back</Text>
-                </Pressable>
-                <Pressable
-                  onPress={actions.beginSigning}
-                  className="flex-[2] items-center justify-center rounded-md bg-blue-700 py-4 active:bg-blue-800">
-                  <Text className="text-lg font-bold text-white">Continue to sign</Text>
-                </Pressable>
-              </View>
-            </View>
+            <ActionBar>
+              <Button
+                label="Back"
+                variant="outlined"
+                grow={1}
+                size="lg"
+                onPress={() => actions.setStep('consent')}
+              />
+              <Button label="Continue to sign" grow={2} size="lg" onPress={actions.beginSigning} />
+            </ActionBar>
           </Animated.View>
         )}
 
         {state.step === 'success' && (
           <Animated.View
             entering={FadeIn.duration(400)}
-            className="flex-1 items-center justify-center px-6">
+            className="flex-1 items-center justify-center px-6"
+            style={{ paddingBottom: insets.bottom }}>
             <Animated.View
               entering={FadeInDown.duration(500).springify()}
-              className="w-full max-w-md items-center rounded-xl border border-zinc-100 bg-white p-8">
-              <View className="mb-6 h-24 w-24 items-center justify-center rounded-full bg-green-100">
-                <CheckCircleSolidIcon color="#16a34a" size={56} />
-              </View>
-              <Text className="text-center text-3xl font-bold text-zinc-900">
-                {"You're all set!"}
-              </Text>
-              <Text className="mt-3 text-center text-lg text-zinc-500">
-                {state.mode === 'late_guest'
-                  ? 'Your sign-in has been added to the stay.'
-                  : "Enjoy your stay. Don't forget to review the property rules if this is your first time here."}
-              </Text>
-              {state.queuedOffline ? (
-                <Text className="mt-4 rounded-xl bg-amber-50 p-3 text-center text-sm text-amber-900">
-                  We’re offline right now. Your signed sign-in is saved on this tablet and will
-                  upload automatically when the internet is back.
+              className="w-full max-w-md">
+              <Card className="items-center p-8">
+                <Animated.View
+                  entering={ZoomIn.delay(150).springify().damping(10)}
+                  className="mb-6 h-24 w-24 items-center justify-center rounded-full bg-green-100">
+                  <CheckCircleSolidIcon color="#16a34a" size={56} />
+                </Animated.View>
+                <Text className="text-center text-3xl font-bold text-zinc-900">
+                  {"You're all set!"}
                 </Text>
-              ) : null}
-              {state.skippedKeys.length > 0 ? (
-                <Text className="mt-4 text-center text-sm text-zinc-500">
-                  Anyone who hasn’t signed yet can sign on this tablet when they arrive: tap Check
-                  in, search the booking’s last name, and choose the stay.
+                <Text className="mt-3 text-center text-lg text-zinc-500">
+                  {state.mode === 'late_guest'
+                    ? 'Your sign-in has been added to the stay.'
+                    : "Enjoy your stay. Don't forget to review the property rules if this is your first time here."}
                 </Text>
-              ) : null}
+                {state.queuedOffline ? (
+                  <Text className="mt-4 rounded-2xl bg-amber-50 p-3 text-center text-sm text-amber-900">
+                    We’re offline right now. Your signed sign-in is saved on this tablet and will
+                    upload automatically when the internet is back.
+                  </Text>
+                ) : null}
+                {state.skippedKeys.length > 0 ? (
+                  <Text className="mt-4 text-center text-sm text-zinc-500">
+                    Anyone who hasn’t signed yet can sign on this tablet when they arrive: tap Check
+                    in, search the booking’s last name, and choose the stay.
+                  </Text>
+                ) : null}
 
-              <View className="mt-10 w-full gap-3">
-                <Pressable
-                  onPress={() => navigation.popTo('Landing')}
-                  className="w-full items-center rounded-md bg-blue-700 px-6 py-4 active:bg-blue-800">
-                  <Text className="text-lg font-bold text-white">Return to Home</Text>
-                </Pressable>
-                <Pressable
-                  onPress={actions.handleStartOver}
-                  className="w-full items-center rounded-md border border-zinc-300 bg-white px-6 py-4 active:bg-zinc-50">
-                  <Text className="text-lg font-bold text-zinc-700">Check in another guest</Text>
-                </Pressable>
-              </View>
+                <View className="mt-10 w-full gap-3">
+                  <Button
+                    label="Return to Home"
+                    size="lg"
+                    fullWidth
+                    onPress={() => navigation.popTo('Landing')}
+                  />
+                  <Button
+                    label="Check in another guest"
+                    variant="outlined"
+                    size="lg"
+                    fullWidth
+                    onPress={actions.handleStartOver}
+                  />
+                </View>
+              </Card>
             </Animated.View>
           </Animated.View>
         )}
@@ -653,16 +725,16 @@ export function CheckInScreen() {
 // data), so they can't use className.  Border colour is conditional too.
 const styles = StyleSheet.create({
   colorCircle: {
-    height: 40,
-    width: 40,
+    height: 46,
+    width: 46,
     flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 9999,
-    borderWidth: 2,
+    borderWidth: 3,
   },
   colorCircleSelected: {
-    borderColor: '#1381fd',
+    borderColor: '#0c69e9',
   },
   colorCircleUnselected: {
     borderColor: 'transparent',

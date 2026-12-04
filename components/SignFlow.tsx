@@ -3,10 +3,20 @@ import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { CheckCircleIcon as CheckCircleSolidIcon } from 'react-native-heroicons/solid';
 import Markdown from 'react-native-markdown-display';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { markdownStyles } from '@/components/markdownStyles';
 import { SignaturePad } from '@/components/SignaturePad';
 import type { SignaturePadValue } from '@/components/SignaturePad';
+import {
+  ActionBar,
+  Button,
+  Card,
+  Column,
+  PLACEHOLDER_COLOR,
+  cardShadow,
+  inputClass,
+} from '@/components/ui';
 import type { CapturedSignature, CoverageOutcome, ReturningCapture } from '@/hooks/useCheckIn';
 import type { Minor, ReturningInputForm, SignInput, SignerRole, SigningTask } from '@/lib/signers';
 import { WAIVER_VALIDITY_MONTHS } from '@/lib/waiver';
@@ -28,9 +38,10 @@ function SectionCard({ section }: { section: WaiverSection }) {
   const isRelease = section.kind === 'release';
   return (
     <View
-      className={`mb-5 rounded-xl border p-5 ${
-        isRelease ? 'border-amber-400 bg-amber-50' : 'border-zinc-200 bg-white'
-      }`}>
+      className={`mb-5 rounded-3xl p-6 ${
+        isRelease ? 'border-2 border-amber-400 bg-amber-50' : 'bg-white'
+      }`}
+      style={isRelease ? undefined : cardShadow}>
       <Text
         className={`mb-3 font-bold tracking-tight ${
           isRelease ? 'text-xl text-amber-900' : 'text-lg text-zinc-900'
@@ -81,43 +92,41 @@ function WaiverReader({ waiver, notice, onContinue, onUsePaper }: ReaderProps) {
         onScroll={onScroll}
         scrollEventThrottle={64}
         testID="waiver-scroll">
-        {notice ? (
-          <Text className="mb-5 rounded-xl bg-amber-50 p-4 text-base font-medium text-amber-900">
-            {notice}
+        <Column>
+          {notice ? (
+            <Text className="mb-5 rounded-2xl bg-amber-50 p-4 text-base font-medium text-amber-900">
+              {notice}
+            </Text>
+          ) : null}
+          <Text className="mb-5 text-2xl font-bold text-zinc-900">
+            Please read the rules and release below, then continue to sign.
           </Text>
-        ) : null}
-        <Text className="mb-5 text-lg font-semibold text-zinc-800">
-          Please read the rules and release below, then continue to sign.
-        </Text>
-        {waiver.sections.map((s) => (
-          <SectionCard key={s.id} section={s} />
-        ))}
-        <Text className="mb-2 mt-1 text-center text-xs text-zinc-500">
-          Version {waiver.version} · ID {waiver.sha256.slice(0, 12)}
-        </Text>
+          {waiver.sections.map((s) => (
+            <SectionCard key={s.id} section={s} />
+          ))}
+          <Text className="mb-2 mt-1 text-center text-xs text-zinc-500">
+            Version {waiver.version} · ID {waiver.sha256.slice(0, 12)}
+          </Text>
+        </Column>
       </ScrollView>
 
-      <View className="border-t border-zinc-200 bg-white p-6">
-        {!canContinue ? (
-          <Text className="mb-3 text-center text-sm font-medium text-zinc-500">
-            Scroll to the bottom to continue.
-          </Text>
-        ) : null}
-        <View className="flex-row gap-4">
-          <Pressable
-            onPress={onUsePaper}
-            className="flex-1 items-center justify-center rounded-md border border-zinc-300 bg-white py-4 active:bg-zinc-50">
-            <Text className="text-base font-bold text-zinc-700">Use the paper book</Text>
-          </Pressable>
-          <Pressable
-            onPress={onContinue}
-            disabled={!canContinue}
-            accessibilityState={{ disabled: !canContinue }}
-            className="flex-[2] items-center justify-center rounded-md bg-blue-700 py-4 active:bg-blue-800 disabled:opacity-40">
-            <Text className="text-lg font-bold text-white">I’ve read it — continue</Text>
-          </Pressable>
-        </View>
-      </View>
+      <ActionBar hint={!canContinue ? 'Scroll to the bottom to continue.' : null}>
+        <Button
+          label="Use the paper book"
+          variant="outlined"
+          size="lg"
+          grow={1}
+          onPress={onUsePaper}
+        />
+        <Button
+          label="I’ve read it — continue"
+          size="lg"
+          grow={2}
+          onPress={onContinue}
+          disabled={!canContinue}
+          accessibilityState={{ disabled: !canContinue }}
+        />
+      </ActionBar>
     </View>
   );
 }
@@ -135,12 +144,12 @@ function HostAgreementCard({
 }) {
   return (
     <View className="mt-6">
-      <View className="mb-3 rounded-xl border border-zinc-100 bg-white p-5">
+      <Card className="mb-3 p-6">
         <Text className="mb-3 text-lg font-bold tracking-tight text-zinc-900">
           {hostAgreement.title}
         </Text>
         <Markdown style={markdownStyles}>{hostAgreement.body}</Markdown>
-      </View>
+      </Card>
       <Checkbox
         checked={checked}
         onToggle={onToggle}
@@ -172,7 +181,7 @@ function Checkbox({
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       accessibilityLabel={accessibilityLabel}
-      className={`flex-row items-start gap-4 rounded-xl border-2 p-4 ${
+      className={`flex-row items-start gap-4 rounded-2xl border-2 p-4 active:scale-[0.99] ${
         checked ? 'border-blue-600 bg-blue-50' : 'border-zinc-200 bg-white'
       }`}>
       <View
@@ -193,9 +202,6 @@ function FieldLabel({ children }: { children: string }) {
     </Text>
   );
 }
-
-const inputClass =
-  'w-full rounded border border-zinc-300 bg-white shadow-sm focus:border-blue-600 px-4 py-3 text-lg text-zinc-900';
 
 interface MinorDraft extends Minor {
   included: boolean;
@@ -230,6 +236,7 @@ function SignTask({
   onSkip,
   onUsePaper,
 }: SignTaskProps) {
+  const bottomInset = useSafeAreaInsets().bottom;
   const [role, setRole] = useState<SignerRole>(task.role);
   const [fullName, setFullName] = useState(initialIdentity.fullName);
   const [email, setEmail] = useState(initialIdentity.email);
@@ -300,222 +307,228 @@ function SignTask({
   return (
     <ScrollView
       className="flex-1"
-      contentContainerStyle={{ padding: 24, paddingBottom: 48 }}
+      contentContainerStyle={{ padding: 24, paddingBottom: 48 + bottomInset }}
       scrollEnabled={!drawing}
       keyboardShouldPersistTaps="handled">
-      <Text className="text-xs font-bold uppercase tracking-wider text-blue-600">
-        Person {position.index} of {position.total}
-      </Text>
-      <Text className="mt-1 text-2xl font-bold text-zinc-900">{heading}</Text>
-      {task.role === 'member' ? (
-        <Text className="mt-1 text-base text-zinc-500">
-          The member who made the booking signs for themselves.
-        </Text>
-      ) : task.suggestedName ? (
-        <Text className="mt-1 text-base text-zinc-500">
-          Hand the tablet to {task.suggestedName}. Each adult signs for themselves.
-        </Text>
-      ) : (
-        <Text className="mt-1 text-base text-zinc-500">
-          Each adult signs for themselves. A member can’t sign for another adult.
-        </Text>
-      )}
-
-      {task.allowRoleChoice ? (
-        <View className="mt-5 flex-row gap-3">
-          {(['adult_guest', 'parent_guardian'] as const).map((r) => (
-            <Pressable
-              key={r}
-              onPress={() => setRole(r)}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: role === r }}
-              className={`flex-1 items-center rounded-xl border-2 px-3 py-3 ${
-                role === r ? 'border-blue-600 bg-blue-50' : 'border-zinc-200 bg-white'
-              }`}>
-              <Text
-                className={`text-center font-bold ${role === r ? 'text-blue-600' : 'text-zinc-500'}`}>
-                {r === 'adult_guest' ? 'Adult (18+) guest' : 'Parent / guardian of a child'}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-
-      {isGuardian ? (
-        <View className="mt-5 rounded-xl border border-zinc-100 bg-white p-4">
-          <Text className="text-base font-bold text-zinc-900">Children you are signing for</Text>
-          <Text className="mt-1 text-sm text-zinc-500">
-            Only a parent or legal guardian can sign for a child.
+      <Column>
+        <Column>
+          <Text className="text-xs font-bold uppercase tracking-wider text-blue-600">
+            Person {position.index} of {position.total}
           </Text>
-          {minorDrafts.map((m) => (
-            <View key={m.key} className="mt-3 flex-row items-center gap-3">
-              <Pressable
-                onPress={() => updateMinor(m.key, { included: !m.included })}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: m.included }}
-                accessibilityLabel={`Include ${m.first_name || 'child'}`}
-                className={`h-7 w-7 items-center justify-center rounded-full border-2 ${
-                  m.included ? 'border-blue-600 bg-blue-600' : 'border-zinc-300'
-                }`}>
-                {m.included ? <CheckCircleSolidIcon color="white" size={18} /> : null}
-              </Pressable>
-              {m.locked ? (
-                <Text className="flex-1 text-base font-semibold text-zinc-900">
-                  {m.first_name} {m.last_name}
-                </Text>
-              ) : (
-                <>
-                  <TextInput
-                    value={m.first_name}
-                    onChangeText={(t) => updateMinor(m.key, { first_name: t })}
-                    placeholder="First name"
-                    placeholderTextColor="#a1a1aa"
-                    autoCapitalize="words"
-                    autoCorrect={false}
-                    accessibilityLabel="Child first name"
-                    className="flex-1 rounded border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900 shadow-sm focus:border-blue-600"
-                  />
-                  <TextInput
-                    value={m.last_name}
-                    onChangeText={(t) => updateMinor(m.key, { last_name: t })}
-                    placeholder="Last name"
-                    placeholderTextColor="#a1a1aa"
-                    autoCapitalize="words"
-                    autoCorrect={false}
-                    accessibilityLabel="Child last name"
-                    className="flex-1 rounded border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900 shadow-sm focus:border-blue-600"
-                  />
-                </>
-              )}
+          <Text className="mt-1 text-2xl font-bold text-zinc-900">{heading}</Text>
+          {task.role === 'member' ? (
+            <Text className="mt-1 text-base text-zinc-500">
+              The member who made the booking signs for themselves.
+            </Text>
+          ) : task.suggestedName ? (
+            <Text className="mt-1 text-base text-zinc-500">
+              Hand the tablet to {task.suggestedName}. Each adult signs for themselves.
+            </Text>
+          ) : (
+            <Text className="mt-1 text-base text-zinc-500">
+              Each adult signs for themselves. A member can’t sign for another adult.
+            </Text>
+          )}
+
+          {task.allowRoleChoice ? (
+            <View className="mt-5 flex-row gap-3">
+              {(['adult_guest', 'parent_guardian'] as const).map((r) => (
+                <Pressable
+                  key={r}
+                  onPress={() => setRole(r)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: role === r }}
+                  className={`flex-1 items-center rounded-2xl border-2 px-3 py-3.5 ${
+                    role === r ? 'border-blue-600 bg-blue-50' : 'border-zinc-200 bg-white'
+                  }`}>
+                  <Text
+                    className={`text-center font-bold ${role === r ? 'text-blue-600' : 'text-zinc-500'}`}>
+                    {r === 'adult_guest' ? 'Adult (18+) guest' : 'Parent / guardian of a child'}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
-          ))}
-          <Pressable onPress={addMinor} className="mt-3 self-start py-1">
-            <Text className="text-base font-bold text-blue-600">+ Add a child</Text>
-          </Pressable>
-        </View>
-      ) : null}
+          ) : null}
 
-      <FieldLabel>
-        {isGuardian ? 'Parent/guardian full legal name' : 'Your full legal name'}
-      </FieldLabel>
-      <TextInput
-        value={fullName}
-        onChangeText={setFullName}
-        placeholder="First and last name"
-        placeholderTextColor="#a1a1aa"
-        autoCapitalize="words"
-        autoCorrect={false}
-        accessibilityLabel="Full name"
-        className={inputClass}
-      />
+          {isGuardian ? (
+            <Card className="mt-5 p-5">
+              <Text className="text-base font-bold text-zinc-900">
+                Children you are signing for
+              </Text>
+              <Text className="mt-1 text-sm text-zinc-500">
+                Only a parent or legal guardian can sign for a child.
+              </Text>
+              {minorDrafts.map((m) => (
+                <View key={m.key} className="mt-3 flex-row items-center gap-3">
+                  <Pressable
+                    onPress={() => updateMinor(m.key, { included: !m.included })}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: m.included }}
+                    accessibilityLabel={`Include ${m.first_name || 'child'}`}
+                    className={`h-7 w-7 items-center justify-center rounded-full border-2 ${
+                      m.included ? 'border-blue-600 bg-blue-600' : 'border-zinc-300'
+                    }`}>
+                    {m.included ? <CheckCircleSolidIcon color="white" size={18} /> : null}
+                  </Pressable>
+                  {m.locked ? (
+                    <Text className="flex-1 text-base font-semibold text-zinc-900">
+                      {m.first_name} {m.last_name}
+                    </Text>
+                  ) : (
+                    <>
+                      <TextInput
+                        value={m.first_name}
+                        onChangeText={(t) => updateMinor(m.key, { first_name: t })}
+                        placeholder="First name"
+                        placeholderTextColor={PLACEHOLDER_COLOR}
+                        autoCapitalize="words"
+                        autoCorrect={false}
+                        accessibilityLabel="Child first name"
+                        className="flex-1 rounded-2xl border-2 border-zinc-200 bg-white px-3 py-2.5 text-base text-zinc-900 focus:border-blue-600"
+                      />
+                      <TextInput
+                        value={m.last_name}
+                        onChangeText={(t) => updateMinor(m.key, { last_name: t })}
+                        placeholder="Last name"
+                        placeholderTextColor={PLACEHOLDER_COLOR}
+                        autoCapitalize="words"
+                        autoCorrect={false}
+                        accessibilityLabel="Child last name"
+                        className="flex-1 rounded-2xl border-2 border-zinc-200 bg-white px-3 py-2.5 text-base text-zinc-900 focus:border-blue-600"
+                      />
+                    </>
+                  )}
+                </View>
+              ))}
+              <View className="mt-3 items-start">
+                <Button label="+ Add a child" variant="tonal" onPress={addMinor} />
+              </View>
+            </Card>
+          ) : null}
 
-      <FieldLabel>
-        {task.role === 'member' ? 'Contact (optional)' : 'Contact (email or phone)'}
-      </FieldLabel>
-      <TextInput
-        value={email}
-        onChangeText={setEmail}
-        placeholder="Email"
-        placeholderTextColor="#a1a1aa"
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="email-address"
-        accessibilityLabel="Email"
-        className={inputClass}
-      />
-      <TextInput
-        value={phone}
-        onChangeText={setPhone}
-        placeholder="Phone"
-        placeholderTextColor="#a1a1aa"
-        keyboardType="phone-pad"
-        accessibilityLabel="Phone"
-        className={`${inputClass} mt-3`}
-      />
-      <Pressable
-        onPress={() => setWantsCopy((v) => !v)}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: wantsCopy }}
-        accessibilityLabel="Email me a copy of what I sign"
-        className="mt-3 flex-row items-center gap-3 py-1">
-        <View
-          className={`h-6 w-6 items-center justify-center rounded-md border-2 ${
-            wantsCopy ? 'border-blue-600 bg-blue-600' : 'border-zinc-300'
-          }`}>
-          {wantsCopy ? <CheckCircleSolidIcon color="white" size={16} /> : null}
-        </View>
-        <Text className="flex-1 text-base text-zinc-700">
-          Email me a copy of what I sign (uses the email above)
-        </Text>
-      </Pressable>
+          <FieldLabel>
+            {isGuardian ? 'Parent/guardian full legal name' : 'Your full legal name'}
+          </FieldLabel>
+          <TextInput
+            value={fullName}
+            onChangeText={setFullName}
+            placeholder="First and last name"
+            placeholderTextColor={PLACEHOLDER_COLOR}
+            autoCapitalize="words"
+            autoCorrect={false}
+            accessibilityLabel="Full name"
+            className={inputClass}
+          />
 
-      {task.role === 'member' && hostAgreement ? (
-        <HostAgreementCard
-          hostAgreement={hostAgreement}
-          checked={hostAck}
-          onToggle={() => setHostAck((v) => !v)}
-        />
-      ) : null}
-
-      <FieldLabel>Acknowledgments</FieldLabel>
-      <View className="gap-3">
-        <Checkbox
-          checked={consent}
-          onToggle={() => setConsent((v) => !v)}
-          accessibilityLabel="I have read and agree to the property rules and agree to sign electronically">
-          <Text className="text-base font-medium text-zinc-700">
-            I have read and agree to the property rules, and I agree to sign electronically.
-          </Text>
-        </Checkbox>
-        <Checkbox
-          checked={release}
-          onToggle={() => setRelease((v) => !v)}
-          accessibilityLabel="I understand I am releasing the club from claims including ordinary negligence">
-          <Text className="text-base font-bold text-zinc-900">
-            I understand that I am releasing the Club from claims
-            {isGuardian ? ' (including for the children I listed)' : ''}, including claims arising
-            from its ordinary negligence.
-          </Text>
-        </Checkbox>
-      </View>
-
-      <FieldLabel>Sign with your finger</FieldLabel>
-      <SignaturePad onChange={setPad} onDrawingChange={setDrawing} />
-
-      {error ? (
-        <Text
-          className="mt-4 text-center text-base font-medium text-red-600"
-          accessibilityRole="alert">
-          {error}
-        </Text>
-      ) : null}
-
-      <Pressable
-        onPress={handleSign}
-        className="mt-6 w-full items-center justify-center rounded-md bg-blue-700 py-5 active:bg-blue-800">
-        <Text className="text-xl font-bold text-white">I Agree & Sign</Text>
-      </Pressable>
-      <Text className="mt-3 text-center text-sm text-zinc-500">
-        By tapping “I Agree & Sign” you consent to sign electronically. This is legally the same as
-        signing on paper.
-      </Text>
-
-      <View className="mt-6 gap-2">
-        {task.canSkip ? (
-          <Pressable onPress={onSkip} className="items-center py-3">
-            <Text className="text-base font-bold text-zinc-600">
-              {isGuardian || task.role === 'parent_guardian'
-                ? 'No parent/guardian here yet — they’ll sign when they arrive'
-                : 'This person isn’t here yet — they’ll sign when they arrive'}
+          <FieldLabel>
+            {task.role === 'member' ? 'Contact (optional)' : 'Contact (email or phone)'}
+          </FieldLabel>
+          <TextInput
+            value={email}
+            onChangeText={setEmail}
+            placeholder="Email"
+            placeholderTextColor={PLACEHOLDER_COLOR}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            accessibilityLabel="Email"
+            className={inputClass}
+          />
+          <TextInput
+            value={phone}
+            onChangeText={setPhone}
+            placeholder="Phone"
+            placeholderTextColor={PLACEHOLDER_COLOR}
+            keyboardType="phone-pad"
+            accessibilityLabel="Phone"
+            className={`${inputClass} mt-3`}
+          />
+          <Pressable
+            onPress={() => setWantsCopy((v) => !v)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: wantsCopy }}
+            accessibilityLabel="Email me a copy of what I sign"
+            className="mt-3 flex-row items-center gap-3 py-1">
+            <View
+              className={`h-6 w-6 items-center justify-center rounded-md border-2 ${
+                wantsCopy ? 'border-blue-600 bg-blue-600' : 'border-zinc-300'
+              }`}>
+              {wantsCopy ? <CheckCircleSolidIcon color="white" size={16} /> : null}
+            </View>
+            <Text className="flex-1 text-base text-zinc-700">
+              Email me a copy of what I sign (uses the email above)
             </Text>
           </Pressable>
-        ) : null}
-        <Pressable onPress={onUsePaper} className="items-center py-3">
-          <Text className="text-base font-bold text-zinc-500">
-            Use the paper sign-in book instead
+
+          {task.role === 'member' && hostAgreement ? (
+            <HostAgreementCard
+              hostAgreement={hostAgreement}
+              checked={hostAck}
+              onToggle={() => setHostAck((v) => !v)}
+            />
+          ) : null}
+
+          <FieldLabel>Acknowledgments</FieldLabel>
+          <View className="gap-3">
+            <Checkbox
+              checked={consent}
+              onToggle={() => setConsent((v) => !v)}
+              accessibilityLabel="I have read and agree to the property rules and agree to sign electronically">
+              <Text className="text-base font-medium text-zinc-700">
+                I have read and agree to the property rules, and I agree to sign electronically.
+              </Text>
+            </Checkbox>
+            <Checkbox
+              checked={release}
+              onToggle={() => setRelease((v) => !v)}
+              accessibilityLabel="I understand I am releasing the club from claims including ordinary negligence">
+              <Text className="text-base font-bold text-zinc-900">
+                I understand that I am releasing the Club from claims
+                {isGuardian ? ' (including for the children I listed)' : ''}, including claims
+                arising from its ordinary negligence.
+              </Text>
+            </Checkbox>
+          </View>
+
+          <FieldLabel>Sign with your finger</FieldLabel>
+          <SignaturePad onChange={setPad} onDrawingChange={setDrawing} />
+
+          {error ? (
+            <Text
+              className="mt-4 text-center text-base font-medium text-red-600"
+              accessibilityRole="alert">
+              {error}
+            </Text>
+          ) : null}
+
+          <View className="mt-6">
+            <Button label="I Agree & Sign" size="lg" fullWidth onPress={handleSign} />
+          </View>
+          <Text className="mt-3 text-center text-sm text-zinc-500">
+            By tapping “I Agree & Sign” you consent to sign electronically. This is legally the same
+            as signing on paper.
           </Text>
-        </Pressable>
-      </View>
+
+          <View className="mt-6 gap-2">
+            {task.canSkip ? (
+              <Button
+                variant="text"
+                onPress={onSkip}
+                label={
+                  isGuardian || task.role === 'parent_guardian'
+                    ? 'No parent/guardian here yet — they’ll sign when they arrive'
+                    : 'This person isn’t here yet — they’ll sign when they arrive'
+                }
+              />
+            ) : null}
+            <Button
+              variant="text"
+              onPress={onUsePaper}
+              label="Use the paper sign-in book instead"
+            />
+          </View>
+        </Column>
+      </Column>
     </ScrollView>
   );
 }
@@ -566,6 +579,7 @@ function Identify({
   onSkip: () => void;
   onUsePaper: () => void;
 }) {
+  const bottomInset = useSafeAreaInsets().bottom;
   const [identity, setIdentity] = useState<Identity>({
     ...EMPTY_IDENTITY,
     fullName: '',
@@ -591,7 +605,7 @@ function Identify({
   return (
     <ScrollView
       className="flex-1"
-      contentContainerStyle={{ padding: 24, paddingBottom: 48 }}
+      contentContainerStyle={{ padding: 24, paddingBottom: 48 + bottomInset }}
       keyboardShouldPersistTaps="handled">
       <Text className="text-2xl font-bold text-zinc-900">Have you signed in here before?</Text>
       <Text className="mt-2 text-base text-zinc-500">
@@ -604,7 +618,7 @@ function Identify({
         value={identity.fullName}
         onChangeText={(t) => setIdentity((i) => ({ ...i, fullName: t }))}
         placeholder="Full name"
-        placeholderTextColor="#a1a1aa"
+        placeholderTextColor={PLACEHOLDER_COLOR}
         autoCapitalize="words"
         autoCorrect={false}
         accessibilityLabel="Full name to look up"
@@ -614,7 +628,7 @@ function Identify({
         value={identity.email}
         onChangeText={(t) => setIdentity((i) => ({ ...i, email: t }))}
         placeholder="Email"
-        placeholderTextColor="#a1a1aa"
+        placeholderTextColor={PLACEHOLDER_COLOR}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"
@@ -625,7 +639,7 @@ function Identify({
         value={identity.phone}
         onChangeText={(t) => setIdentity((i) => ({ ...i, phone: t }))}
         placeholder="Phone"
-        placeholderTextColor="#a1a1aa"
+        placeholderTextColor={PLACEHOLDER_COLOR}
         keyboardType="phone-pad"
         accessibilityLabel="Phone to look up"
         className={`${inputClass} mt-3`}
@@ -639,35 +653,32 @@ function Identify({
         </Text>
       ) : null}
 
-      <Pressable
-        onPress={lookUp}
-        disabled={busy}
-        className="mt-6 items-center rounded-md bg-blue-700 py-4 active:bg-blue-800 disabled:opacity-60">
-        <Text className="text-lg font-bold text-white">
-          {busy ? 'Checking…' : 'Find my waiver'}
-        </Text>
-      </Pressable>
-      <Pressable
-        onPress={onFirstVisit}
-        className="mt-3 items-center rounded-md border border-zinc-300 bg-white py-4 active:bg-zinc-50">
-        <Text className="text-base font-bold text-zinc-700">
-          First visit, or signing for a child — continue
-        </Text>
-      </Pressable>
+      <View className="mt-6 gap-3">
+        <Button
+          label={busy ? 'Checking…' : 'Find my waiver'}
+          size="lg"
+          fullWidth
+          disabled={busy}
+          onPress={lookUp}
+        />
+        <Button
+          label="First visit, or signing for a child — continue"
+          variant="outlined"
+          size="lg"
+          fullWidth
+          onPress={onFirstVisit}
+        />
+      </View>
 
       <View className="mt-6 gap-2">
         {task.canSkip ? (
-          <Pressable onPress={onSkip} className="items-center py-3">
-            <Text className="text-base font-bold text-zinc-600">
-              This person isn’t here yet — they’ll sign when they arrive
-            </Text>
-          </Pressable>
+          <Button
+            variant="text"
+            onPress={onSkip}
+            label="This person isn’t here yet — they’ll sign when they arrive"
+          />
         ) : null}
-        <Pressable onPress={onUsePaper} className="items-center py-3">
-          <Text className="text-base font-bold text-zinc-500">
-            Use the paper sign-in book instead
-          </Text>
-        </Pressable>
+        <Button variant="text" onPress={onUsePaper} label="Use the paper sign-in book instead" />
       </View>
     </ScrollView>
   );
@@ -693,69 +704,75 @@ function Welcome({
   /** The waiver ran out while the welcome screen was open: a full signature is needed. */
   onExpired: () => void;
 }) {
+  const bottomInset = useSafeAreaInsets().bottom;
   const [hostAck, setHostAck] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const showHost = task.role === 'member' && !!hostAgreement;
 
   return (
-    <ScrollView className="flex-1" contentContainerStyle={{ padding: 24, paddingBottom: 48 }}>
-      <View className="items-center rounded-xl border border-zinc-100 bg-white p-6">
-        <CheckCircleSolidIcon color="#16a34a" size={48} />
-        <Text className="mt-3 text-center text-2xl font-bold text-zinc-900">
-          Welcome back{identity.fullName ? `, ${identity.fullName}` : ''}
-        </Text>
-        <Text className="mt-2 text-center text-base text-zinc-500">
-          Waiver v{outcome.waiverVersion} signed {formatDay(outcome.signedAt)}. It covers your
-          visits until {formatDay(outcome.expiresAt)}.
-        </Text>
-      </View>
-
-      {seasonalNotice ? (
-        <View className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4">
-          <Text className="text-sm font-bold uppercase tracking-wider text-amber-800">
-            Current notice
+    <ScrollView
+      className="flex-1"
+      contentContainerStyle={{ padding: 24, paddingBottom: 48 + bottomInset }}>
+      <Column>
+        <Card className="items-center p-6">
+          <CheckCircleSolidIcon color="#16a34a" size={48} />
+          <Text className="mt-3 text-center text-2xl font-bold text-zinc-900">
+            Welcome back{identity.fullName ? `, ${identity.fullName}` : ''}
           </Text>
-          <Text className="mt-1 text-base text-amber-900">{seasonalNotice}</Text>
+          <Text className="mt-2 text-center text-base text-zinc-500">
+            Waiver v{outcome.waiverVersion} signed {formatDay(outcome.signedAt)}. It covers your
+            visits until {formatDay(outcome.expiresAt)}.
+          </Text>
+        </Card>
+
+        {seasonalNotice ? (
+          <View className="mt-5 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
+            <Text className="text-sm font-bold uppercase tracking-wider text-amber-800">
+              Current notice
+            </Text>
+            <Text className="mt-1 text-base text-amber-900">{seasonalNotice}</Text>
+          </View>
+        ) : null}
+
+        {showHost ? (
+          <HostAgreementCard
+            hostAgreement={hostAgreement!}
+            checked={hostAck}
+            onToggle={() => setHostAck((v) => !v)}
+          />
+        ) : null}
+
+        {error ? (
+          <Text
+            className="mt-4 text-center text-base font-medium text-red-600"
+            accessibilityRole="alert">
+            {error}
+          </Text>
+        ) : null}
+
+        <View className="mt-6 gap-2">
+          <Button
+            label="Check in for this stay"
+            size="lg"
+            fullWidth
+            onPress={() => {
+              if (Date.parse(outcome.expiresAt) <= Date.now()) {
+                onExpired();
+                return;
+              }
+              setError(
+                onConfirm({
+                  fullName: identity.fullName,
+                  email: identity.email,
+                  phone: identity.phone,
+                  hostAgreementAcknowledged: hostAck,
+                })
+              );
+            }}
+          />
+          <Button variant="text" label="Review and sign the waiver again" onPress={onSignAgain} />
         </View>
-      ) : null}
-
-      {showHost ? (
-        <HostAgreementCard
-          hostAgreement={hostAgreement!}
-          checked={hostAck}
-          onToggle={() => setHostAck((v) => !v)}
-        />
-      ) : null}
-
-      {error ? (
-        <Text
-          className="mt-4 text-center text-base font-medium text-red-600"
-          accessibilityRole="alert">
-          {error}
-        </Text>
-      ) : null}
-
-      <Pressable
-        onPress={() => {
-          if (Date.parse(outcome.expiresAt) <= Date.now()) {
-            onExpired();
-            return;
-          }
-          setError(
-            onConfirm({
-              fullName: identity.fullName,
-              email: identity.email,
-              phone: identity.phone,
-              hostAgreementAcknowledged: hostAck,
-            })
-          );
-        }}
-        className="mt-6 items-center rounded-md bg-blue-700 py-5 active:bg-blue-800">
-        <Text className="text-xl font-bold text-white">Check in for this stay</Text>
-      </Pressable>
-      <Pressable onPress={onSignAgain} className="mt-3 items-center py-3">
-        <Text className="text-base font-bold text-zinc-600">Review and sign the waiver again</Text>
-      </Pressable>
+      </Column>
     </ScrollView>
   );
 }
@@ -843,22 +860,22 @@ export function SignFlow({
     return (
       <View className="flex-1 items-center justify-center gap-4 p-6">
         <Text className="text-lg text-zinc-500">Checking for your waiver on file…</Text>
-        <Pressable
+        <Button
+          label="Skip the check and sign instead"
+          variant="outlined"
           onPress={() => {
             lookupSeq.current += 1;
             setPhase('read');
           }}
-          className="rounded-md border border-zinc-300 bg-white px-6 py-3 active:bg-zinc-50">
-          <Text className="text-base font-bold text-zinc-700">Skip the check and sign instead</Text>
-        </Pressable>
-        <Pressable
+        />
+        <Button
+          label="Use the paper sign-in book"
+          variant="text"
           onPress={() => {
             lookupSeq.current += 1;
             rest.onUsePaper();
           }}
-          className="py-2">
-          <Text className="text-base font-bold text-zinc-500">Use the paper sign-in book</Text>
-        </Pressable>
+        />
       </View>
     );
   }
@@ -944,83 +961,88 @@ export function SignReview({
   return (
     <View className="flex-1">
       <ScrollView className="flex-1" contentContainerStyle={{ padding: 24 }}>
-        <Text className="mb-2 text-2xl font-bold text-zinc-900">Ready to finish</Text>
-        <Text className="mb-6 text-base text-zinc-500">
-          {mode === 'check_in'
-            ? 'These people have signed. Anyone who is not here yet can sign on this tablet when they arrive.'
-            : 'These people will be added to the stay’s sign-in record.'}
-        </Text>
-
-        <View className="overflow-hidden rounded-xl border border-zinc-100 bg-white">
-          {signatures.map((s, i) => (
-            <View
-              key={s.clientSignatureId}
-              className={`flex-row items-center gap-3 px-5 py-4 ${
-                i < signatures.length - 1 ? 'border-b border-zinc-100' : ''
-              }`}>
-              <CheckCircleSolidIcon color="#16a34a" size={22} />
-              <View className="flex-1">
-                <Text className="text-base font-bold text-zinc-900">{s.fullName}</Text>
-                <Text className="text-sm text-zinc-500">
-                  {roleLabel(s.role)}
-                  {s.minors.length > 0
-                    ? ` · for ${s.minors.map((m) => m.first_name).join(', ')}`
-                    : ''}
-                </Text>
-              </View>
-            </View>
-          ))}
-          {returning.map((r, i) => (
-            <View
-              key={r.clientArrivalId}
-              className={`flex-row items-center gap-3 px-5 py-4 ${
-                signatures.length > 0 || i > 0 ? 'border-t border-zinc-100' : ''
-              }`}>
-              <CheckCircleSolidIcon color="#16a34a" size={22} />
-              <View className="flex-1">
-                <Text className="text-base font-bold text-zinc-900">{r.fullName}</Text>
-                <Text className="text-sm text-zinc-500">
-                  {roleLabel(r.role)} · waiver on file (v{r.waiverVersion})
-                </Text>
-              </View>
-            </View>
-          ))}
-        </View>
-
-        {skipped.length > 0 ? (
-          <Text className="mt-4 text-sm text-zinc-500">
-            {skipped.length} {skipped.length === 1 ? 'person has' : 'people have'} not signed yet.
+        <Column>
+          <Text className="mb-2 text-2xl font-bold text-zinc-900">Ready to finish</Text>
+          <Text className="mb-6 text-base text-zinc-500">
+            {mode === 'check_in'
+              ? 'These people have signed. Anyone who is not here yet can sign on this tablet when they arrive.'
+              : 'These people will be added to the stay’s sign-in record.'}
           </Text>
-        ) : null}
 
-        {mode === 'late_guest' ? (
-          <Pressable
-            onPress={onAddAnother}
-            disabled={isSubmitting}
-            className="mt-6 self-start py-2 disabled:opacity-40">
-            <Text className="text-base font-bold text-blue-600">+ Add another person</Text>
-          </Pressable>
-        ) : null}
+          <Card className="overflow-hidden">
+            {signatures.map((s, i) => (
+              <View
+                key={s.clientSignatureId}
+                className={`flex-row items-center gap-3 px-5 py-4 ${
+                  i < signatures.length - 1 ? 'border-b border-zinc-100' : ''
+                }`}>
+                <CheckCircleSolidIcon color="#16a34a" size={22} />
+                <View className="flex-1">
+                  <Text className="text-base font-bold text-zinc-900">{s.fullName}</Text>
+                  <Text className="text-sm text-zinc-500">
+                    {roleLabel(s.role)}
+                    {s.minors.length > 0
+                      ? ` · for ${s.minors.map((m) => m.first_name).join(', ')}`
+                      : ''}
+                  </Text>
+                </View>
+              </View>
+            ))}
+            {returning.map((r, i) => (
+              <View
+                key={r.clientArrivalId}
+                className={`flex-row items-center gap-3 px-5 py-4 ${
+                  signatures.length > 0 || i > 0 ? 'border-t border-zinc-100' : ''
+                }`}>
+                <CheckCircleSolidIcon color="#16a34a" size={22} />
+                <View className="flex-1">
+                  <Text className="text-base font-bold text-zinc-900">{r.fullName}</Text>
+                  <Text className="text-sm text-zinc-500">
+                    {roleLabel(r.role)} · waiver on file (v{r.waiverVersion})
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </Card>
 
-        {error ? (
-          <Text
-            className="mt-4 text-center text-base font-medium text-red-600"
-            accessibilityRole="alert">
-            {error}
-          </Text>
-        ) : null}
+          {skipped.length > 0 ? (
+            <Text className="mt-4 text-sm text-zinc-500">
+              {skipped.length} {skipped.length === 1 ? 'person has' : 'people have'} not signed yet.
+            </Text>
+          ) : null}
+
+          {mode === 'late_guest' ? (
+            <View className="mt-6 items-start">
+              <Button
+                label="+ Add another person"
+                variant="tonal"
+                onPress={onAddAnother}
+                disabled={isSubmitting}
+              />
+            </View>
+          ) : null}
+
+          {error ? (
+            <Text
+              className="mt-4 text-center text-base font-medium text-red-600"
+              accessibilityRole="alert">
+              {error}
+            </Text>
+          ) : null}
+        </Column>
       </ScrollView>
 
-      <View className="border-t border-zinc-200 bg-white p-6">
-        <Pressable
-          onPress={onSubmit}
+      <ActionBar>
+        <Button
+          label={
+            isSubmitting ? 'Saving…' : mode === 'check_in' ? 'Complete Check-In' : 'Save sign-in'
+          }
+          size="lg"
+          grow={1}
           disabled={isSubmitting}
-          className="items-center justify-center rounded-md bg-blue-700 py-4 active:bg-blue-800 disabled:opacity-50">
-          <Text className="text-lg font-bold text-white">
-            {isSubmitting ? 'Saving…' : mode === 'check_in' ? 'Complete Check-In' : 'Save sign-in'}
-          </Text>
-        </Pressable>
-      </View>
+          onPress={onSubmit}
+        />
+      </ActionBar>
     </View>
   );
 }

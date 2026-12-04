@@ -74,6 +74,7 @@ property-kiosk/
 ├── components/
 │   ├── navigation/      # App navigator, screens
 │   ├── screens/         # Landing, CheckIn, RulesInfo, Group, ApiKeySetup
+│   ├── screensaver/     # Idle event-showcase screensaver + camera motion wake
 │   ├── SignFlow.tsx     # Read rules → sign (per person) and review
 │   └── SignaturePad.tsx # Finger/stylus signature capture (vector strokes)
 ├── lib/                 # Hooks, storage, utils (usePropertyInfo, apiStorage, etc.)
@@ -140,6 +141,44 @@ npm run android    # Build and run on Android
 | `KIOSK_API_KEY` | Alternative to `EXPO_PUBLIC_KIOSK_API_KEY` |
 | `EXPO_PUBLIC_API_ENVIRONMENT` | `local` \| `sandbox` \| `prod` |
 | `EXPO_PUBLIC_API_BASE_URL` | Custom API base URL override |
+| `EXPO_PUBLIC_SCREENSAVER_IDLE_SECONDS` | Idle time on the home screen before the screensaver starts (default `60`, minimum `5`) |
+
+## Screensaver
+
+After 60 seconds untouched on the home screen, the kiosk shows an animated screensaver cycling through the club's upcoming events (cover photo, date, time, location, price). With no events it shows the club logo and a welcome. A large **"Touch anywhere to check in"** prompt makes it clear that tapping ends it.
+
+- **Tap anywhere** ends the screensaver. The tap is consumed, so it can't press a button underneath.
+- **Movement** in front of the tablet also ends it, using the front camera (see below).
+- It only ever starts on the home screen, so a guest mid check-in is never interrupted. Other screens still return home on their own idle timeout (`IdleTimeoutProvider`), after which the screensaver follows.
+
+**Camera motion detection** (`components/screensaver/CameraMotionSensor.tsx`, `lib/motionDetection.ts`)
+
+- The camera runs **only while the screensaver is showing**. Roughly every 0.7 s it takes a tiny still (no shutter sound), reduces it to a 32×24 brightness grid in memory and compares it with the previous one. Overall brightness changes are cancelled out, and two consecutive moving frames are required, so lighting shifts and flickers don't wake it.
+- Nothing is saved, displayed or sent anywhere.
+- **First-time setup:** the OS asks for camera permission the first time the screensaver starts. Approve it once while setting up the tablet. If it is denied or the camera fails, the screensaver silently falls back to touch-only (the on-screen hint changes to match).
+- Adds a native dependency, so rebuild after pulling this change (`npm run prebuild`, then `npm run ios` / `npm run android`). Expo Go is not enough on devices that need a custom build.
+- Tablet display sleep is an OS setting. For an always-on kiosk, keep the display awake (or use Guided Access / Screen Pinning).
+
+Tune sensitivity in `DEFAULT_MOTION_OPTIONS` (`lib/motionDetection.ts`) and the sampling rate in `CameraMotionSensor.tsx`. Slide timing and visuals are in `components/screensaver/Screensaver.tsx`.
+
+## Working offline
+
+Cabin internet drops, so the kiosk keeps the last good copy of everything and carries on:
+
+| What | How it survives an outage |
+|------|---------------------------|
+| Events, rules & info (wifi, door code), calendar, "Whose car?" | Cached to disk (`lib/persistentCache.ts`) after every successful fetch and loaded **before the first screen renders** on launch, so it works even if the tablet restarts while offline. A failed refresh never replaces good data with an error screen; Landing shows a small "Showing saved events" note. Event cover photos are prefetched into the OS image cache. |
+| Finding a reservation by last name | The check-in lookup falls back to a saved copy of the property's current bookings (`lib/bookingsSnapshot.ts`, refreshed every 5 min and whenever the connection returns) if the club can't be reached or doesn't answer within 10 s. It applies the same rules as the server (the member's last name, case-insensitive, staying today in Pacific time). |
+| Signing and submitting a check-in | Already queued on the tablet and uploaded later (`lib/checkInQueue.ts`). |
+| Waiver "already signed?" check | Falls back to asking for a full signature. |
+
+Things to know:
+
+- Data refreshes in the background while online: events every minute, calendar every 2 minutes, rules/info every 10 minutes.
+- Saved data is tied to the backend (environment) and property it came from, and is discarded if it is older than 14 days (the reservation copy: 3 days). Switching environments never shows another environment's data.
+- Offline results come from a saved copy, so a stay checked in within the last few minutes may still show as not checked in. The server resolves this when the queued check-in uploads.
+- The cache and reservation copy are stored in the app's private storage (AsyncStorage), like the offline check-in queue. They include guest names and the property's wifi/door-code info, so treat a lost tablet accordingly (e.g. device passcode, remote wipe).
+- `useCheckIn().state.resultsFromSavedCopy` is `true` when results came from the saved copy, if a screen wants to say so.
 
 ## Further Reading
 

@@ -13,6 +13,14 @@
       "expo-secure-store",
       "expo-status-bar",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "The kiosk uses the front camera to notice when someone walks up, so it can wake from its screensaver. Images are never saved or sent anywhere.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/splash.png",
