@@ -10,6 +10,8 @@ import type {
   SignatureInput,
   WaiverLookupRequest,
 } from '@/api';
+import { ApiClientError } from '@/api/client';
+import { searchSavedBookings } from '@/lib/bookingsSnapshot';
 import { enqueue, isRetryableError } from '@/lib/checkInQueue';
 import type { QueuedPayload } from '@/lib/checkInQueue';
 import { getKioskDeviceId } from '@/lib/deviceId';
@@ -126,6 +128,34 @@ function toReturningInput(r: ReturningCapture, kioskDeviceId: string): Returning
   return input;
 }
 
+/** How long to wait on the server before trying the copy saved on this tablet. */
+const LOOKUP_TIMEOUT_MS = 10_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('The club did not respond in time.')), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+/**
+ * True when the lookup failed because the server couldn't be reached (no or poor
+ * connection, timeout, outage) rather than because it answered with a rejection
+ * the guest should see (bad key, bad request).
+ */
+function isConnectivityFailure(err: unknown): boolean {
+  return err instanceof ApiClientError ? err.status >= 500 : true;
+}
+
 export function useCheckIn(options: UseCheckInOptions = {}) {
   const { getWaiver, getHostAgreement } = options;
 
@@ -134,6 +164,8 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  /** True when the results came from the copy saved on this tablet because the club couldn't be reached. */
+  const [resultsFromSavedCopy, setResultsFromSavedCopy] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [mode, setMode] = useState<Mode>('check_in');
   const [vehicles, setVehicles] = useState<VehicleForm[]>([{ ...emptyVehicle }]);
@@ -165,17 +197,30 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
     setSearchError(null);
     setIsSearching(true);
     try {
-      const res = await api.bookingsLookup({ last_name: trimmed });
+      const res = await withTimeout(api.bookingsLookup({ last_name: trimmed }), LOOKUP_TIMEOUT_MS);
       // Already-checked-in stays stay in the list: late arrivals sign in against them.
       const found = [...res.data];
       setBookings(found);
+      setResultsFromSavedCopy(false);
       if (found.length === 0) {
         setSearchError('No reservations found for that name.');
       } else {
         setStep('results');
       }
     } catch (err) {
-      setSearchError(err instanceof Error ? err.message : 'Search failed. Please try again.');
+      // Can't reach the club (internet down)? Search the reservations saved on this tablet instead.
+      const saved = isConnectivityFailure(err) ? await searchSavedBookings(trimmed) : null;
+      if (saved && saved.bookings.length > 0) {
+        setBookings(saved.bookings);
+        setResultsFromSavedCopy(true);
+        setStep('results');
+      } else if (saved) {
+        setSearchError(
+          "We can't reach the club right now and found no saved reservation for that name. Please check the spelling, or try again in a moment."
+        );
+      } else {
+        setSearchError(err instanceof Error ? err.message : 'Search failed. Please try again.');
+      }
     } finally {
       setIsSearching(false);
     }
@@ -517,6 +562,7 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
     setLastName('');
     setSearchError(null);
     setBookings([]);
+    setResultsFromSavedCopy(false);
     setSelectedBooking(null);
     setMode('check_in');
     setVehicles([{ ...emptyVehicle }]);
@@ -548,6 +594,7 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
       searchError,
       isSearching,
       bookings,
+      resultsFromSavedCopy,
       selectedBooking,
       vehicles,
       waiver,

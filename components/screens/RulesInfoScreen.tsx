@@ -12,6 +12,7 @@ import { FindCarSection } from '@/components/FindCarSection';
 import { markdownStyles } from '@/components/markdownStyles';
 import { KioskScreen } from '@/components/screens/KioskScreen';
 import { RulesInfoSkeleton } from '@/components/Skeleton';
+import { Button, cardShadow } from '@/components/ui';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
 
 /** Synthetic, client-only tab id — not part of the API's tabs list. */
@@ -66,7 +67,7 @@ function TabContent({ tab }: { tab: PropertyInfoTab }) {
   return (
     <View className="gap-6 pb-8">
       {tab.sections.map((section, idx) => (
-        <View key={idx} className="rounded-xl border border-zinc-100 bg-white p-6">
+        <View key={idx} className="rounded-3xl bg-white p-7" style={cardShadow}>
           <SectionContent section={section} />
         </View>
       ))}
@@ -113,7 +114,7 @@ function EmptyTabsContent({ info }: { info: PropertyInfo }) {
   return (
     <View className="gap-6 pb-8">
       {sections.map((section, idx) => (
-        <View key={idx} className="rounded-xl border border-zinc-100 bg-white p-6">
+        <View key={idx} className="rounded-3xl bg-white p-7" style={cardShadow}>
           <SectionContent section={section} />
         </View>
       ))}
@@ -164,11 +165,7 @@ export function RulesInfoScreen() {
           <Text className="text-center text-lg text-zinc-600">
             {error instanceof Error ? error.message : 'Failed to load property information.'}
           </Text>
-          <Pressable
-            onPress={() => mutate()}
-            className="rounded-md bg-blue-700 px-8 py-4 active:bg-blue-800">
-            <Text className="text-lg font-bold text-white">Try again</Text>
-          </Pressable>
+          <Button label="Try again" size="lg" onPress={() => mutate()} />
         </View>
       </KioskScreen>
     );
@@ -180,10 +177,10 @@ export function RulesInfoScreen() {
     <KioskScreen title="Rules & info">
       <View className="flex-1 flex-row">
         {/* Left nav - fixed master column */}
-        <View className="w-64 flex-shrink-0 border-r border-zinc-200 pt-2">
+        <View className="w-72 flex-shrink-0 pt-2">
           <ScrollView
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}>
+            contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}>
             {hasTabs ? (
               <Fragment>
                 {tabs.map((tab) => (
@@ -196,7 +193,7 @@ export function RulesInfoScreen() {
                 ))}
               </Fragment>
             ) : (
-              <View className="mb-2.5 rounded-md bg-blue-700 px-4 py-4">
+              <View className="mb-2.5 rounded-2xl bg-blue-700 px-4 py-4">
                 <Text className="text-base font-bold text-white">Info</Text>
               </View>
             )}
@@ -213,7 +210,7 @@ export function RulesInfoScreen() {
         <ScrollView
           style={{ flex: 1, minWidth: 0 }}
           showsVerticalScrollIndicator={true}
-          contentContainerStyle={{ padding: 24, paddingTop: 16 }}>
+          contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 24 }}>
           <View key={isFindCarSelected ? FIND_CAR_TAB_ID : (selectedTab?.id ?? 'empty')}>
             {isFindCarSelected ? (
               <FindCarSection property={property} />
@@ -231,7 +228,7 @@ export function RulesInfoScreen() {
 
 const navTabBase = {
   marginBottom: 10,
-  borderRadius: 6,
+  borderRadius: 16,
   minHeight: 56,
   paddingHorizontal: 16,
   paddingVertical: 16,
@@ -240,11 +237,16 @@ const navTabBase = {
 const navTabActiveStyle = {
   ...navTabBase,
   backgroundColor: '#0c69e9',
+  shadowColor: '#0c69e9',
+  shadowOpacity: 0.3,
+  shadowRadius: 10,
+  shadowOffset: { width: 0, height: 4 },
+  elevation: 4,
 } as const;
 
 const navTabDefaultStyle = {
   ...navTabBase,
-  backgroundColor: '#f4f4f5',
+  backgroundColor: '#ffffff',
 } as const;
 
 const navTabPressedStyle = {

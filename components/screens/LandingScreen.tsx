@@ -17,17 +17,46 @@ import {
   TicketIcon,
 } from 'react-native-heroicons/outline';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { getApiConfig, getSelectedProperty } from '@/api';
+import { getSelectedProperty } from '@/api';
 import type { Event } from '@/api';
 import { useNavigation } from '@/components/navigation/types';
-import { resolveLocalhostForDevice } from '@/lib/deviceUrl';
+import { CONTENT_MAX_WIDTH, cardShadow } from '@/components/ui';
+import { buildCoverUrl, formatEventDate, formatEventTime } from '@/lib/eventDisplay';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
 import { useQueueCounts } from '@/lib/useQueueCounts';
 import { useUpcomingEvents } from '@/lib/useUpcomingEvents';
 
 function PrimaryActionButton({
+  label,
+  description,
+  icon,
+  onPress,
+}: {
+  label: string;
+  description: string;
+  icon: ReactNode;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      android_ripple={{ color: 'rgba(255,255,255,0.25)' }}
+      style={primaryShadow}
+      className="min-h-[104px] w-full flex-row items-center gap-5 overflow-hidden rounded-3xl bg-blue-700 px-6 py-6 active:scale-[0.99] active:bg-blue-800">
+      <View className="h-14 w-14 items-center justify-center rounded-full bg-white/20">{icon}</View>
+      <View className="flex-1">
+        <Text className="text-2xl font-bold text-white">{label}</Text>
+        <Text className="mt-1 text-base text-blue-100">{description}</Text>
+      </View>
+      <ChevronRightIcon color="white" size={28} />
+    </Pressable>
+  );
+}
+
+function MenuTile({
   label,
   icon,
   onPress,
@@ -39,71 +68,15 @@ function PrimaryActionButton({
   return (
     <Pressable
       onPress={onPress}
-      className="min-h-[56px] w-full flex-row items-center justify-center gap-3 rounded-md bg-blue-700 px-6 py-5 active:bg-blue-800">
-      <View className="-mt-1 h-6 w-6">{icon}</View>
-      <Text className="text-lg font-bold text-white">{label}</Text>
+      accessibilityRole="button"
+      android_ripple={{ color: 'rgba(12,105,233,0.12)' }}
+      style={cardShadow}
+      className="min-w-[240px] flex-1 flex-row items-center gap-4 overflow-hidden rounded-3xl bg-white p-5 active:scale-[0.99] active:bg-zinc-50">
+      <View className="h-12 w-12 items-center justify-center rounded-full bg-blue-100">{icon}</View>
+      <Text className="flex-1 text-lg font-semibold text-zinc-900">{label}</Text>
+      <ChevronRightIcon color="#a1a1aa" size={20} />
     </Pressable>
   );
-}
-
-function MenuRow({
-  label,
-  icon,
-  onPress,
-  isLast = false,
-}: {
-  label: string;
-  icon: ReactNode;
-  onPress: () => void;
-  isLast?: boolean;
-}) {
-  return (
-    <>
-      <Pressable
-        onPress={onPress}
-        className="flex-row items-center justify-between bg-white px-5 py-4 active:bg-zinc-50">
-        <View className="flex-row items-center gap-4">
-          <View className="rounded-md bg-zinc-100 p-2">{icon}</View>
-          <Text className="text-base font-semibold text-zinc-800">{label}</Text>
-        </View>
-        <ChevronRightIcon color="#a1a1aa" size={20} />
-      </Pressable>
-      {!isLast && <View className="ml-[60px] h-[1px] bg-zinc-100" />}
-    </>
-  );
-}
-
-function formatEventDate(startDate: string | null): string {
-  if (!startDate) return '';
-  const date = new Date(startDate);
-  return date.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
-function formatEventTime(startTime: string | null): string {
-  if (!startTime) return '';
-  const parts = startTime.split(':').map(Number);
-  const hours = parts[0] ?? 0;
-  const minutes = parts[1] ?? 0;
-  const period = hours >= 12 ? 'PM' : 'AM';
-  const displayHour = hours % 12 === 0 ? 12 : hours % 12;
-  const displayMinute = minutes > 0 ? `:${String(minutes).padStart(2, '0')}` : '';
-  return `${displayHour}${displayMinute} ${period}`;
-}
-
-function buildCoverUrl(path: string): string {
-  if (path.startsWith('http://') || path.startsWith('https://')) {
-    return resolveLocalhostForDevice(path);
-  }
-  try {
-    const base = getApiConfig().baseUrl.replace(/\/$/, '');
-    return `${base}${path.startsWith('/') ? '' : '/'}${path}`;
-  } catch {
-    return path;
-  }
 }
 
 function EventCard({ event, onPress }: { event: Event; onPress: () => void }) {
@@ -116,7 +89,7 @@ function EventCard({ event, onPress }: { event: Event; onPress: () => void }) {
     <Pressable
       onPress={onPress}
       style={styles.eventCard}
-      className="overflow-hidden rounded-2xl active:opacity-90">
+      className="overflow-hidden rounded-3xl active:opacity-90">
       {coverUrl ? (
         <Image source={{ uri: coverUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       ) : (
@@ -156,10 +129,18 @@ function EventCard({ event, onPress }: { event: Event; onPress: () => void }) {
 }
 
 function EventCardSkeleton() {
-  return <View style={[styles.eventCard, styles.eventCardSkeleton]} className="rounded-2xl" />;
+  return <View style={[styles.eventCard, styles.eventCardSkeleton]} className="rounded-3xl" />;
 }
 
 const CARD_SIZE = 240;
+
+const primaryShadow = {
+  shadowColor: '#0c69e9',
+  shadowOpacity: 0.3,
+  shadowRadius: 16,
+  shadowOffset: { width: 0, height: 8 },
+  elevation: 6,
+} as const;
 
 const styles = StyleSheet.create({
   eventCard: { width: CARD_SIZE, height: CARD_SIZE },
@@ -203,18 +184,41 @@ const styles = StyleSheet.create({
   metaText: { fontSize: 12, color: 'rgba(255,255,255,0.8)', flexShrink: 1 },
   priceText: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.95)' },
   eventStrip: { marginHorizontal: -24 },
-  eventStripContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, gap: 12 },
+  eventStripContent: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 12, gap: 14 },
+  blobA: {
+    position: 'absolute',
+    top: -140,
+    right: -100,
+    width: 360,
+    height: 360,
+    borderRadius: 180,
+    backgroundColor: '#dbeafe',
+    opacity: 0.7,
+  },
+  blobB: {
+    position: 'absolute',
+    top: 120,
+    left: -140,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: '#e0f2fe',
+    opacity: 0.6,
+  },
 });
 
 function UpcomingEventsSection({
   events,
   isLoading,
   error,
+  isStale,
   onEventPress,
 }: {
   events: readonly Event[] | undefined;
   isLoading: boolean;
   error: unknown;
+  /** Events are showing from the saved copy because a refresh failed (e.g. the internet dropped). */
+  isStale: boolean;
   onEventPress: (event: Event) => void;
 }) {
   if (!isLoading && !error && (!events || events.length === 0)) return null;
@@ -224,8 +228,13 @@ function UpcomingEventsSection({
       <Text className="mb-3 ml-2 text-xs font-bold uppercase tracking-wider text-zinc-500">
         Upcoming YSC Events
       </Text>
+      {isStale ? (
+        <Text className="-mt-2 mb-3 ml-2 text-xs text-zinc-400">
+          Showing saved events — can&apos;t reach the club right now.
+        </Text>
+      ) : null}
       {error ? (
-        <View className="flex-row items-center gap-3 rounded-xl border border-red-100 bg-red-50 px-4 py-3">
+        <View className="flex-row items-center gap-3 rounded-2xl bg-red-50 px-4 py-3">
           <ActivityIndicator size="small" color="#ef4444" />
           <View>
             <Text className="text-sm font-semibold text-red-700">Could not load events</Text>
@@ -257,92 +266,105 @@ function UpcomingEventsSection({
 
 export function LandingScreen() {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const property = getSelectedProperty();
   const { data: info } = usePropertyInfo(property);
   const {
     data: upcomingEvents,
     isLoading: eventsLoading,
     error: eventsError,
+    isStale: eventsStale,
   } = useUpcomingEvents();
   const queue = useQueueCounts();
 
   return (
     <SafeAreaView className="flex-1 bg-zinc-50" edges={['top']}>
+      {/* Soft decorative blobs behind the hero */}
+      <View pointerEvents="none" style={styles.blobA} />
+      <View pointerEvents="none" style={styles.blobB} />
+
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-6 pt-12 pb-8"
+        contentContainerStyle={{
+          paddingHorizontal: Math.max(24, insets.left, insets.right),
+          paddingTop: 40,
+          paddingBottom: 32 + insets.bottom,
+        }}
         showsVerticalScrollIndicator={false}>
-        <Animated.View
-          entering={FadeInDown.duration(450).springify()}
-          className="mb-10 items-center">
-          <Image
-            source={require('@/assets/ysc_logo.png')}
-            accessibilityLabel="Young Scandinavians Club logo"
-            resizeMode="contain"
-            style={{ width: 160, height: 160 }}
-          />
-          <View className="mt-6 items-center">
-            <Text className="text-sm font-bold uppercase tracking-widest text-zinc-500">
-              Welcome to
-            </Text>
-            <Text className="mt-1 text-center text-3xl font-black text-zinc-900">
-              {info?.name ?? 'YSC Property'}
-            </Text>
-          </View>
-        </Animated.View>
-
-        {queue.pending > 0 || queue.failed > 0 ? (
-          <View
-            className="mb-6 w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"
-            accessibilityRole="alert">
-            {queue.pending > 0 ? (
-              <Text className="text-sm font-semibold text-amber-900">
-                {queue.pending} sign-in{queue.pending === 1 ? '' : 's'} saved on this tablet and
-                waiting to upload.
-              </Text>
-            ) : null}
-            {queue.failed > 0 ? (
-              <Text className="text-sm font-semibold text-red-700">
-                {queue.failed} sign-in{queue.failed === 1 ? '' : 's'} could not be uploaded. Please
-                tell the club.
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-
-        <Animated.View entering={FadeIn.delay(100).duration(400)} className="mb-10 w-full">
-          <PrimaryActionButton
-            label="Check in to cabin"
-            icon={<CheckCircleIcon color="white" size={24} />}
-            onPress={() => navigation.navigate('CheckIn')}
-          />
-        </Animated.View>
-
-        <Animated.View entering={FadeIn.delay(200).duration(400)} className="mb-10 w-full">
-          <Text className="mb-3 ml-2 text-xs font-bold uppercase tracking-wider text-zinc-500">
-            More options
-          </Text>
-          <View className="overflow-hidden rounded-xl border border-zinc-100 bg-white">
-            <MenuRow
-              label="Who I'm staying with"
-              icon={<ClipboardDocumentCheckIcon color="#71717a" size={20} />}
-              onPress={() => navigation.navigate('Group')}
+        <View className="w-full self-center" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
+          <Animated.View
+            entering={FadeInDown.duration(450).springify()}
+            className="mb-10 items-center">
+            <Image
+              source={require('@/assets/ysc_logo.png')}
+              accessibilityLabel="Young Scandinavians Club logo"
+              resizeMode="contain"
+              style={{ width: 144, height: 144 }}
             />
-            <MenuRow
-              label="Rules & cabin info"
-              icon={<InformationCircleIcon color="#71717a" size={20} />}
-              onPress={() => navigation.navigate('RulesInfo')}
-              isLast
-            />
-          </View>
-        </Animated.View>
+            <View className="mt-5 items-center">
+              <Text className="text-sm font-bold uppercase tracking-widest text-blue-700">
+                Welcome to
+              </Text>
+              <Text className="mt-1 text-center text-4xl font-black text-zinc-900">
+                {info?.name ?? 'YSC Property'}
+              </Text>
+            </View>
+          </Animated.View>
 
-        <UpcomingEventsSection
-          events={upcomingEvents}
-          isLoading={eventsLoading}
-          error={eventsError}
-          onEventPress={(event) => navigation.navigate('EventQR', { event })}
-        />
+          {queue.pending > 0 || queue.failed > 0 ? (
+            <View
+              className="mb-6 w-full rounded-2xl bg-amber-50 px-5 py-4"
+              accessibilityRole="alert">
+              {queue.pending > 0 ? (
+                <Text className="text-sm font-semibold text-amber-900">
+                  {queue.pending} sign-in{queue.pending === 1 ? '' : 's'} saved on this tablet and
+                  waiting to upload.
+                </Text>
+              ) : null}
+              {queue.failed > 0 ? (
+                <Text className="text-sm font-semibold text-red-700">
+                  {queue.failed} sign-in{queue.failed === 1 ? '' : 's'} could not be uploaded.
+                  Please tell the club.
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          <Animated.View entering={FadeInDown.delay(100).duration(400)} className="mb-8 w-full">
+            <PrimaryActionButton
+              label="Check in to cabin"
+              description="Sign in and register your vehicles"
+              icon={<CheckCircleIcon color="white" size={30} />}
+              onPress={() => navigation.navigate('CheckIn')}
+            />
+          </Animated.View>
+
+          <Animated.View entering={FadeInDown.delay(200).duration(400)} className="mb-10 w-full">
+            <Text className="mb-3 ml-2 text-xs font-bold uppercase tracking-wider text-zinc-500">
+              More options
+            </Text>
+            <View className="flex-row flex-wrap gap-4">
+              <MenuTile
+                label="Who I'm staying with"
+                icon={<ClipboardDocumentCheckIcon color="#0c69e9" size={24} />}
+                onPress={() => navigation.navigate('Group')}
+              />
+              <MenuTile
+                label="Rules & cabin info"
+                icon={<InformationCircleIcon color="#0c69e9" size={24} />}
+                onPress={() => navigation.navigate('RulesInfo')}
+              />
+            </View>
+          </Animated.View>
+
+          <UpcomingEventsSection
+            events={upcomingEvents}
+            isLoading={eventsLoading}
+            error={eventsError}
+            isStale={eventsStale}
+            onEventPress={(event) => navigation.navigate('EventQR', { event })}
+          />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

@@ -1,12 +1,32 @@
+import { useEffect } from 'react';
+import { Image } from 'react-native';
 import useSWR from 'swr';
 
 import { api, isApiConfigured } from '@/api';
 import type { Event } from '@/api';
 import { parseDateOnly } from '@/lib/dateOnly';
+import { getEventCoverUrl } from '@/lib/eventDisplay';
+import { staleFallback } from '@/lib/swr';
 
 const MAX_UPCOMING = 5;
 
 const RETRY_INTERVAL_MS = 15_000;
+
+/**
+ * Ask the OS image cache to hold the event covers now, while we're online, so
+ * they still draw if the internet drops later. Best effort; failures are fine.
+ */
+function prefetchCovers(events: readonly Event[]) {
+  for (const event of events) {
+    const url = getEventCoverUrl(event);
+    if (!url) continue;
+    try {
+      Promise.resolve(Image.prefetch?.(url)).catch(() => undefined);
+    } catch {
+      // Prefetch isn't supported everywhere (e.g. some web builds).
+    }
+  }
+}
 
 export function useUpcomingEvents() {
   const { data, error, isLoading } = useSWR(
@@ -35,9 +55,18 @@ export function useUpcomingEvents() {
         .slice(0, MAX_UPCOMING)
     : undefined;
 
+  useEffect(() => {
+    if (upcoming && upcoming.length > 0) prefetchCovers(upcoming);
+    // Re-run only when the fetched list changes, not on every render's fresh `upcoming` array.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
   return {
     data: upcoming as readonly Event[] | undefined,
-    error,
-    isLoading,
+    // Saved events keep showing if a refresh fails (e.g. the internet drops).
+    ...staleFallback(data, error),
+    // SWR reports "loading" on the first render even when cached data is already there;
+    // only show a spinner/skeleton when there is genuinely nothing to display.
+    isLoading: isLoading && data === undefined,
   };
 }
