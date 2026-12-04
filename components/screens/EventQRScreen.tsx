@@ -204,17 +204,20 @@ export function EventQRScreen() {
             </ScrollView>
           </View>
 
-          {/* Right: QR always in view, centred in the full height */}
-          {/* (Scrollable so very short windows never clip the card or URL.) */}
-          <ScrollView
-            style={styles.wideQrPane}
-            contentContainerStyle={[
-              styles.wideQrContent,
-              { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
-            ]}
-            showsVerticalScrollIndicator={false}>
-            {qr}
-          </ScrollView>
+          {/* Right: QR always in view, centred in the full height. The pane itself is a
+              plain View: a ScrollView carries its own flexGrow that overrides `flex: 2`
+              and would squeeze this pane to a quarter of the width. */}
+          <View style={styles.wideQrPane}>
+            {/* Scrollable so very short windows never clip the card or URL. */}
+            <ScrollView
+              contentContainerStyle={[
+                styles.wideQrContent,
+                { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
+              ]}
+              showsVerticalScrollIndicator={false}>
+              {qr}
+            </ScrollView>
+          </View>
         </View>
         {backButton}
       </SafeAreaView>
