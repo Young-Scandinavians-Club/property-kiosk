@@ -76,9 +76,11 @@ function WaiverReader({ waiver, notice, onContinue, onUsePaper }: ReaderProps) {
   const fitsOnScreen = viewportH > 0 && contentH > 0 && contentH <= viewportH + 24;
   const canContinue = reachedEnd || fitsOnScreen;
 
-  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+  // Also run on drag-end / momentum-end: throttled onScroll can drop the final
+  // position of a fast fling, which left the button disabled at the very bottom.
+  const checkEnd = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
-    if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 24) {
+    if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 48) {
       setReachedEnd(true);
     }
   }, []);
@@ -90,8 +92,10 @@ function WaiverReader({ waiver, notice, onContinue, onUsePaper }: ReaderProps) {
         contentContainerStyle={{ padding: 24 }}
         onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
         onContentSizeChange={(_w, h) => setContentH(h)}
-        onScroll={onScroll}
-        scrollEventThrottle={64}
+        onScroll={checkEnd}
+        onScrollEndDrag={checkEnd}
+        onMomentumScrollEnd={checkEnd}
+        scrollEventThrottle={16}
         testID="waiver-scroll">
         <Column>
           {notice ? (

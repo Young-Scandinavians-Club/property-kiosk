@@ -389,6 +389,27 @@ describe('SignFlow: review fixes', () => {
     expect(screen.getByText('Scroll to the bottom to continue.')).toBeTruthy();
   });
 
+  it('enables Continue when the fling ends at the bottom without a final throttled scroll event', async () => {
+    renderFlow(guardianTask(1));
+    const scroll = await screen.findByTestId('waiver-scroll');
+    fireEvent(scroll, 'layout', { nativeEvent: { layout: { width: 800, height: 600 } } });
+    fireEvent(scroll, 'contentSizeChange', 800, 2500);
+
+    // Last throttled onScroll stopped well short of the end.
+    fireEvent.scroll(scroll, {
+      nativeEvent: {
+        layoutMeasurement: { height: 600, width: 800 },
+        contentOffset: { y: 1700, x: 0 },
+        contentSize: { height: 2500, width: 800 },
+      },
+    });
+    expect(screen.getByText('Scroll to the bottom to continue.')).toBeTruthy();
+
+    // Momentum end reports the real resting position at the bottom.
+    fireEvent(scroll, 'momentumScrollEnd', SCROLL_TO_END);
+    expect(screen.queryByText('Scroll to the bottom to continue.')).toBeNull();
+  });
+
   it('keeps children named on the booking bound to their names; blanks and new children are editable', async () => {
     const { onSubmit } = renderFlow(guardianTask(1), {
       uncoveredMinors: [
