@@ -6,7 +6,7 @@ The kiosk **replaces the paper sign-in book**: every adult signs for themselves 
 
 ## Prerequisites
 
-- **Node.js** 18+ (LTS recommended)
+- **Node.js** 22.13+ or 24.3+ (LTS recommended; required by the Expo SDK 58 tooling)
 - **npm** or **yarn**
 - **Expo Go** (for quick testing on a physical device) or **Xcode** / **Android Studio** (for simulators and native builds)
 - **iOS Simulator** or **Android Emulator** (optional, for local development)
@@ -124,8 +124,8 @@ npm run android    # Build and run on Android
 
 ## Tech Stack
 
-- **Expo** 54
-- **React Native** 0.81, **React** 19
+- **Expo** SDK 58
+- **React Native** 0.88, **React** 19.3
 - **TypeScript** (strict mode)
 - **NativeWind** (Tailwind CSS for React Native)
 - **React Navigation** (native stack)

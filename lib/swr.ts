@@ -23,7 +23,7 @@ export const swrConfig: SWRConfiguration = {
   focusThrottleInterval: 5000,
   provider: () => new Map(),
   initFocus(callback) {
-    let currentState: AppStateStatus = AppState.currentState;
+    let currentState = AppState.currentState as AppStateStatus;
     const sub = AppState.addEventListener('change', (nextState) => {
       const wasBackground = currentState === 'inactive' || currentState === 'background';
       const isActive = nextState === 'active';
