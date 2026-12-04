@@ -5,15 +5,19 @@ import {
   bookingsCalendar as _bookingsCalendar,
   propertyInfo as _propertyInfo,
   checkIn as _checkIn,
+  addSignatures as _addSignatures,
+  waiverLookup as _waiverLookup,
   eventsList as _eventsList,
 } from './endpoints';
 import type {
+  AddSignaturesRequest,
   BookingsCalendarParams,
   BookingsListParams,
   BookingsLookupParams,
   CheckInRequest,
   EventsListParams,
   PropertySlug,
+  WaiverLookupRequest,
 } from './types';
 
 export { request, ApiClientError } from './client';
@@ -35,6 +39,8 @@ export {
   bookingsCalendar,
   propertyInfo,
   checkIn,
+  addSignatures,
+  waiverLookup,
   eventsList,
 } from './endpoints';
 
@@ -47,6 +53,16 @@ export type BookingsCalendarParamsOptional = Omit<BookingsCalendarParams, 'prope
 };
 /** Body for api.checkIn; property defaults to getSelectedProperty(). */
 export type CheckInRequestOptional = Omit<CheckInRequest, 'property'> & { property?: PropertySlug };
+
+/** Body for api.addSignatures; property defaults to getSelectedProperty(). */
+export type AddSignaturesRequestOptional = Omit<AddSignaturesRequest, 'property'> & {
+  property?: PropertySlug;
+};
+
+/** Body for api.waiverLookup; property defaults to getSelectedProperty(). */
+export type WaiverLookupRequestOptional = Omit<WaiverLookupRequest, 'property'> & {
+  property?: PropertySlug;
+};
 
 /** Default API instance. Injects getSelectedProperty() when property is omitted so all endpoints use the configured property. */
 export const api = {
@@ -72,10 +88,22 @@ export const api = {
       ...body,
       property: body.property ?? getSelectedProperty(),
     }),
+  addSignatures: (body: AddSignaturesRequestOptional) =>
+    _addSignatures(getApiConfig(), {
+      ...body,
+      property: body.property ?? getSelectedProperty(),
+    }),
+  waiverLookup: (body: WaiverLookupRequestOptional) =>
+    _waiverLookup(getApiConfig(), {
+      ...body,
+      property: body.property ?? getSelectedProperty(),
+    }),
   eventsList: (params: EventsListParams = {}) => _eventsList(getApiConfig(), params),
 };
 
 export type {
+  AddSignaturesRequest,
+  ArrivalReceipt,
   ApiErrorBody,
   ApiValidationErrors,
   Booking,
@@ -94,6 +122,15 @@ export type {
   CheckInResult,
   CheckInVehicle,
   CheckInVehicleInput,
+  SignatureInput,
+  SignatureMinor,
+  SignatureReceipt,
+  SignatureRole,
+  ReturningInput,
+  WaiverLookupData,
+  WaiverLookupRequest,
+  WaiverLookupResponse,
+  WaiverPayload,
   Event,
   EventCoverImage,
   EventPricingInfo,

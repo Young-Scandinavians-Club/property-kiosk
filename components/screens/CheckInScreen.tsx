@@ -1,11 +1,9 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { ReactNode } from 'react';
-import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  type LayoutChangeEvent,
   Platform,
   Pressable,
   ScrollView,
@@ -14,21 +12,23 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {
-  ChevronRightIcon,
-  ExclamationTriangleIcon,
-  MagnifyingGlassIcon,
-} from 'react-native-heroicons/outline';
+import { ChevronRightIcon, MagnifyingGlassIcon } from 'react-native-heroicons/outline';
 import { CheckCircleIcon as CheckCircleSolidIcon } from 'react-native-heroicons/solid';
+import Markdown from 'react-native-markdown-display';
 import Animated, { FadeIn, FadeInDown, FadeInRight } from 'react-native-reanimated';
 
+import { getSelectedProperty } from '@/api';
 import type { Booking } from '@/api';
+import { markdownStyles } from '@/components/markdownStyles';
 import type { RootStackParamList } from '@/components/navigation/types';
 import { KioskScreen } from '@/components/screens/KioskScreen';
+import { SignFlow, SignReview } from '@/components/SignFlow';
 import { VehicleIcon } from '@/components/VehicleIcon';
 import { useCheckIn } from '@/hooks/useCheckIn';
 import type { Step, VehicleForm } from '@/hooks/useCheckIn';
 import { parseDateOnly } from '@/lib/dateOnly';
+import { usePropertyInfo } from '@/lib/usePropertyInfo';
+import { ELECTRONIC_CONSENT_SECTION, buildHostAgreement, buildWaiverDocument } from '@/lib/waiver';
 
 const VEHICLE_TYPES: { value: string; label: string }[] = [
   { value: 'Sedan', label: 'Sedan' },
@@ -86,11 +86,24 @@ const CHECK_IN_STEPS: { id: Step; label: string }[] = [
   { id: 'results', label: 'Select' },
   { id: 'confirm', label: 'Confirm' },
   { id: 'vehicles', label: 'Vehicles' },
+  { id: 'sign', label: 'Sign' },
   { id: 'success', label: 'Done' },
 ];
 
+/** Steps that aren't their own crumb are shown under the nearest one. */
+const CRUMB_FOR_STEP: Record<Step, Step> = {
+  search: 'search',
+  results: 'results',
+  confirm: 'confirm',
+  consent: 'confirm',
+  paper: 'confirm',
+  vehicles: 'vehicles',
+  sign: 'sign',
+  success: 'success',
+};
+
 function CheckInBreadcrumb({ currentStep }: { currentStep: Step }) {
-  const currentIndex = CHECK_IN_STEPS.findIndex((s) => s.id === currentStep);
+  const currentIndex = CHECK_IN_STEPS.findIndex((s) => s.id === CRUMB_FOR_STEP[currentStep]);
 
   const stepElements = CHECK_IN_STEPS.map(({ id, label }, i) => {
     const isCompleted = i < currentIndex;
@@ -143,6 +156,15 @@ function CheckInBreadcrumb({ currentStep }: { currentStep: Step }) {
   );
 }
 
+/** Booking may have no linked member account (e.g. an admin-created guest booking). */
+function getMemberDisplayName(member: Booking['member']): string {
+  if (!member) return 'Unknown';
+  if (member.first_name || member.last_name) {
+    return `${member.first_name} ${member.last_name}`.trim();
+  }
+  return 'Unknown';
+}
+
 function formatDate(iso: string): string {
   const d = parseDateOnly(iso);
   return d.toLocaleDateString('en-US', {
@@ -151,15 +173,6 @@ function formatDate(iso: string): string {
     day: 'numeric',
     year: 'numeric',
   });
-}
-
-/** Booking may have no linked member account (e.g. an admin-created guest booking). */
-function getMemberDisplayName(member: Booking['member']): string {
-  if (!member) return 'Unknown';
-  if (member.first_name || member.last_name) {
-    return `${member.first_name} ${member.last_name}`.trim();
-  }
-  return 'Unknown';
 }
 
 interface VehicleFormCardProps {
@@ -253,44 +266,13 @@ function VehicleFormCard({ index, vehicle, canRemove, onChange, onRemove }: Vehi
 
 export function CheckInScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { state, actions } = useCheckIn();
-
-  const vehiclesScrollRef = useRef<ScrollView>(null);
-  const rulesCheckboxYRef = useRef(0);
-  const [rulesAttentionNeeded, setRulesAttentionNeeded] = useState(false);
-
-  // Don't carry a stale "you missed this" state into a later attempt (e.g.
-  // after "Check in another guest" resets the flow back to this same step).
-  // Adjusted during render, not in an effect, per
-  // https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
-  const [prevStep, setPrevStep] = useState(state.step);
-  if (state.step !== prevStep) {
-    setPrevStep(state.step);
-    if (state.step !== 'vehicles' && rulesAttentionNeeded) {
-      setRulesAttentionNeeded(false);
-    }
-  }
-
-  const handleRulesLayout = useCallback((e: LayoutChangeEvent) => {
-    rulesCheckboxYRef.current = e.nativeEvent.layout.y;
-  }, []);
-
-  const handleToggleRulesAgreed = useCallback(() => {
-    setRulesAttentionNeeded(false);
-    actions.setRulesAgreed(!state.rulesAgreed);
-  }, [actions, state.rulesAgreed]);
-
-  const handleCompleteCheckInPress = useCallback(() => {
-    if (!state.rulesAgreed) {
-      setRulesAttentionNeeded(true);
-      vehiclesScrollRef.current?.scrollTo({
-        y: Math.max(rulesCheckboxYRef.current - 24, 0),
-        animated: true,
-      });
-      return;
-    }
-    actions.handleSubmit();
-  }, [actions, state.rulesAgreed]);
+  const property = getSelectedProperty();
+  const { data: info, error: infoError, mutate: retryInfo } = usePropertyInfo(property);
+  const { state, actions } = useCheckIn({
+    getWaiver: () => buildWaiverDocument(info),
+    getHostAgreement: () => buildHostAgreement(info?.name),
+  });
+  const rulesReady = !!info;
 
   return (
     <KioskScreen title="Check in">
@@ -371,6 +353,11 @@ export function CheckInScreen() {
                       <Text className="mt-2 text-sm text-zinc-500">
                         {b.rooms.map((r) => r.name).join(', ')}
                       </Text>
+                      {b.checked_in ? (
+                        <Text className="mt-2 text-sm font-bold text-green-700">
+                          Already checked in · tap to sign in a late arrival
+                        </Text>
+                      ) : null}
                     </View>
                     <ChevronRightIcon color="#cbd5e1" size={24} />
                   </Pressable>
@@ -394,6 +381,12 @@ export function CheckInScreen() {
               <Text className="mb-6 text-lg font-semibold text-zinc-800">
                 Does this look correct?
               </Text>
+              {state.mode === 'late_guest' ? (
+                <Text className="mb-6 rounded-xl bg-green-50 p-4 text-base text-green-900">
+                  This stay is already checked in. Continue to sign in a guest who arrived later.
+                  Every adult signs for themselves.
+                </Text>
+              ) : null}
 
               <View className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
                 <DetailRow
@@ -441,10 +434,127 @@ export function CheckInScreen() {
           </Animated.View>
         )}
 
+        {state.step === 'consent' && state.selectedBooking && (
+          <Animated.View entering={FadeInRight.duration(300)} className="flex-1">
+            <ScrollView
+              className="flex-1"
+              contentContainerStyle={{ padding: 24 }}
+              showsVerticalScrollIndicator={false}>
+              <Text className="mb-6 text-2xl font-extrabold text-zinc-900">
+                {ELECTRONIC_CONSENT_SECTION.title}
+              </Text>
+              <View className="rounded-2xl border border-zinc-200 bg-white p-6">
+                <Markdown style={markdownStyles}>{ELECTRONIC_CONSENT_SECTION.body}</Markdown>
+              </View>
+              {!rulesReady ? (
+                <View className="mt-6 items-center">
+                  {infoError ? (
+                    <>
+                      <Text className="text-center text-base text-red-600">
+                        We couldn’t load the property rules. Check the connection and try again, or
+                        use the paper sign-in book.
+                      </Text>
+                      <Pressable onPress={() => retryInfo()} className="mt-3 py-2">
+                        <Text className="text-base font-bold text-brand">Try again</Text>
+                      </Pressable>
+                    </>
+                  ) : (
+                    <>
+                      <ActivityIndicator color="#1b1b52" />
+                      <Text className="mt-2 text-sm text-zinc-500">
+                        Loading the property rules…
+                      </Text>
+                    </>
+                  )}
+                </View>
+              ) : null}
+            </ScrollView>
+
+            <View className="border-t border-zinc-200 bg-white p-6">
+              <View className="flex-row gap-4">
+                <Pressable
+                  onPress={actions.handleDeclineConsent}
+                  className="flex-1 items-center justify-center rounded-xl border-2 border-zinc-200 bg-white py-4 active:bg-zinc-50">
+                  <Text className="text-base font-bold text-zinc-700">Use the paper book</Text>
+                </Pressable>
+                <Pressable
+                  onPress={actions.handleConsent}
+                  disabled={!rulesReady}
+                  accessibilityState={{ disabled: !rulesReady }}
+                  className="flex-[2] items-center justify-center rounded-xl bg-brand py-4 active:opacity-90 disabled:opacity-40">
+                  <Text className="text-lg font-bold text-white">I consent — continue</Text>
+                </Pressable>
+              </View>
+            </View>
+          </Animated.View>
+        )}
+
+        {state.step === 'paper' && (
+          <Animated.View
+            entering={FadeIn.duration(300)}
+            className="flex-1 items-center justify-center px-6">
+            <View className="w-full max-w-md items-center rounded-3xl border border-zinc-100 bg-white p-8">
+              <Text className="text-center text-2xl font-extrabold text-zinc-900">
+                No problem — use the paper book
+              </Text>
+              <Text className="mt-3 text-center text-lg text-zinc-500">
+                Please sign the paper sign-in book at the cabin. Everyone staying, including each
+                adult guest, signs for themselves. Parents or legal guardians sign for their
+                children.
+              </Text>
+              <View className="mt-8 w-full gap-3">
+                <Pressable
+                  onPress={() => actions.setStep('consent')}
+                  className="w-full items-center rounded-xl border-2 border-zinc-200 bg-white px-6 py-4 active:bg-zinc-50">
+                  <Text className="text-lg font-bold text-zinc-700">
+                    Actually, I’ll sign on the tablet
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => navigation.popTo('Landing')}
+                  className="w-full items-center rounded-xl bg-brand px-6 py-4 active:opacity-90">
+                  <Text className="text-lg font-bold text-white">Return to Home</Text>
+                </Pressable>
+              </View>
+            </View>
+          </Animated.View>
+        )}
+
+        {state.step === 'sign' && state.waiver && (
+          <Animated.View entering={FadeInRight.duration(300)} className="flex-1">
+            {state.currentTask ? (
+              <SignFlow
+                key={state.currentTask.key}
+                waiver={state.waiver}
+                task={state.currentTask}
+                position={{ index: state.taskIndex + 1, total: state.tasks.length }}
+                uncoveredMinors={state.uncoveredMinors}
+                hostAgreement={state.hostAgreement}
+                seasonalNotice={info?.notices ?? null}
+                onLookup={actions.lookupCoverage}
+                onReturning={actions.submitReturning}
+                onSubmit={actions.submitSignature}
+                onSkip={actions.skipTask}
+                onUsePaper={actions.handleDeclineConsent}
+              />
+            ) : (
+              <SignReview
+                signatures={state.signatures}
+                returning={state.returning}
+                skipped={state.skippedKeys}
+                mode={state.mode}
+                isSubmitting={state.isSubmitting}
+                error={state.submitError}
+                onSubmit={actions.handleSubmit}
+                onAddAnother={actions.addAnotherSigner}
+              />
+            )}
+          </Animated.View>
+        )}
+
         {state.step === 'vehicles' && state.selectedBooking && (
           <Animated.View entering={FadeInRight.duration(300)} className="flex-1">
             <ScrollView
-              ref={vehiclesScrollRef}
               className="flex-1"
               contentContainerStyle={{ padding: 24, paddingBottom: 40 }}
               showsVerticalScrollIndicator={false}>
@@ -467,70 +577,19 @@ export function CheckInScreen() {
               <Pressable onPress={actions.handleAddVehicle} className="mt-2 self-center py-2">
                 <Text className="text-base font-bold text-brand">+ Add another vehicle</Text>
               </Pressable>
-
-              <Pressable
-                onPress={handleToggleRulesAgreed}
-                onLayout={handleRulesLayout}
-                className={`mt-8 flex-row items-center gap-4 rounded-2xl border-2 p-5 ${
-                  state.rulesAgreed
-                    ? 'border-brand bg-zinc-50'
-                    : rulesAttentionNeeded
-                      ? 'border-red-400 bg-red-50'
-                      : 'border-zinc-200 bg-white'
-                }`}>
-                <View
-                  className={`h-7 w-7 items-center justify-center rounded-full border-2 ${
-                    state.rulesAgreed
-                      ? 'border-brand bg-brand'
-                      : rulesAttentionNeeded
-                        ? 'border-red-400'
-                        : 'border-zinc-300'
-                  }`}>
-                  {state.rulesAgreed ? <CheckCircleSolidIcon color="white" size={18} /> : null}
-                </View>
-                <Text className="flex-1 text-base font-medium text-zinc-700">
-                  I agree to the property rules and acknowledge the checkout requirements.
-                </Text>
-              </Pressable>
-
-              {rulesAttentionNeeded && !state.rulesAgreed ? (
-                <View className="mt-2 flex-row items-center gap-2 px-1">
-                  <ExclamationTriangleIcon color="#ef4444" size={16} />
-                  <Text className="text-sm font-medium text-red-500">
-                    Check the box above to continue.
-                  </Text>
-                </View>
-              ) : null}
-
-              {state.submitError ? (
-                <Text className="mt-4 text-center text-sm font-medium text-red-500">
-                  {state.submitError}
-                </Text>
-              ) : null}
             </ScrollView>
 
             <View className="border-t border-zinc-200 bg-white p-6 shadow-sm">
-              {rulesAttentionNeeded && !state.rulesAgreed ? (
-                <Text className="mb-3 text-center text-sm font-semibold text-red-500">
-                  Please agree to the property rules above to continue.
-                </Text>
-              ) : null}
               <View className="flex-row gap-4">
                 <Pressable
-                  onPress={() => actions.setStep('confirm')}
-                  disabled={state.isSubmitting}
-                  className="flex-1 items-center justify-center rounded-xl border-2 border-zinc-200 bg-white py-4 active:bg-zinc-50 disabled:opacity-70">
+                  onPress={() => actions.setStep('consent')}
+                  className="flex-1 items-center justify-center rounded-xl border-2 border-zinc-200 bg-white py-4 active:bg-zinc-50">
                   <Text className="text-lg font-bold text-zinc-700">Back</Text>
                 </Pressable>
                 <Pressable
-                  onPress={handleCompleteCheckInPress}
-                  disabled={state.isSubmitting}
-                  className="flex-[2] items-center justify-center rounded-xl bg-brand py-4 active:opacity-90 disabled:opacity-50">
-                  {state.isSubmitting ? (
-                    <ActivityIndicator color="white" />
-                  ) : (
-                    <Text className="text-lg font-bold text-white">Complete Check-In</Text>
-                  )}
+                  onPress={actions.beginSigning}
+                  className="flex-[2] items-center justify-center rounded-xl bg-brand py-4 active:opacity-90">
+                  <Text className="text-lg font-bold text-white">Continue to sign</Text>
                 </Pressable>
               </View>
             </View>
@@ -551,14 +610,26 @@ export function CheckInScreen() {
                 {"You're all set!"}
               </Text>
               <Text className="mt-3 text-center text-lg text-zinc-500">
-                {
-                  "Enjoy your stay. Don't forget to review the property rules if this is your first time here."
-                }
+                {state.mode === 'late_guest'
+                  ? 'Your sign-in has been added to the stay.'
+                  : "Enjoy your stay. Don't forget to review the property rules if this is your first time here."}
               </Text>
+              {state.queuedOffline ? (
+                <Text className="mt-4 rounded-xl bg-amber-50 p-3 text-center text-sm text-amber-900">
+                  We’re offline right now. Your signed sign-in is saved on this tablet and will
+                  upload automatically when the internet is back.
+                </Text>
+              ) : null}
+              {state.skippedKeys.length > 0 ? (
+                <Text className="mt-4 text-center text-sm text-zinc-500">
+                  Anyone who hasn’t signed yet can sign on this tablet when they arrive: tap Check
+                  in, search the booking’s last name, and choose the stay.
+                </Text>
+              ) : null}
 
               <View className="mt-10 w-full gap-3">
                 <Pressable
-                  onPress={() => navigation.navigate('Landing')}
+                  onPress={() => navigation.popTo('Landing')}
                   className="w-full items-center rounded-xl bg-brand px-6 py-4 active:opacity-90">
                   <Text className="text-lg font-bold text-white">Return to Home</Text>
                 </Pressable>

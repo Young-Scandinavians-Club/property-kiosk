@@ -33,7 +33,11 @@ export interface RequestOptions<TBody = unknown> {
   /** JSON-serialized as request body; sets Content-Type: application/json. */
   body?: TBody;
   searchParams?: Record<string, string>;
+  /** Abort the request (and reject) if it has not completed in this many ms. Default 30s. */
+  timeoutMs?: number;
 }
+
+export const DEFAULT_TIMEOUT_MS = 30_000;
 
 /**
  * Low-level request: adds Authorization, Accept, optional JSON body.
@@ -45,7 +49,7 @@ export async function request<TResponse, TBody = unknown>(
   options: RequestOptions<TBody> = {}
 ): Promise<TResponse> {
   const { baseUrl, apiKey } = config;
-  const { method = 'GET', body, searchParams } = options;
+  const { method = 'GET', body, searchParams, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
 
   const url = new URL(path, baseUrl);
   if (searchParams) {
@@ -65,20 +69,31 @@ export async function request<TResponse, TBody = unknown>(
 
   const init: RequestInit = { method, headers };
   if (bodyStr !== undefined) init.body = bodyStr;
-  const res = await fetch(url.toString(), init);
 
-  const text = await res.text();
+  // A stalled connection must not hang the caller (or the offline queue)
+  // forever. The deadline covers the whole exchange, including reading the body,
+  // and is cleared once we are done so it can never abort a finished request.
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), timeoutMs);
+  init.signal = controller.signal;
 
-  if (!res.ok) {
-    const errorBody = parseErrorBody(res, text);
-    const message = errorBody?.error ?? `Request failed: ${res.status} ${res.statusText}`;
-    throw new ApiClientError(message, res.status, errorBody);
-  }
-
-  if (!text) return undefined as TResponse;
   try {
-    return JSON.parse(text) as TResponse;
-  } catch {
-    throw new ApiClientError(`Invalid JSON response: ${res.status}`, res.status);
+    const res = await fetch(url.toString(), init);
+    const text = await res.text();
+
+    if (!res.ok) {
+      const errorBody = parseErrorBody(res, text);
+      const message = errorBody?.error ?? `Request failed: ${res.status} ${res.statusText}`;
+      throw new ApiClientError(message, res.status, errorBody);
+    }
+
+    if (!text) return undefined as TResponse;
+    try {
+      return JSON.parse(text) as TResponse;
+    } catch {
+      throw new ApiClientError(`Invalid JSON response: ${res.status}`, res.status);
+    }
+  } finally {
+    clearTimeout(deadline);
   }
 }

@@ -5,6 +5,10 @@ import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import type { RootStackParamList } from '@/components/navigation/types';
 
 const IDLE_TIMEOUT_MS = 45_000;
+// Reading the full rules + liability release and signing takes much longer than
+// browsing, so the check-in flow gets a longer idle window. Going home still
+// wipes the in-memory form, so a half-finished sign-in never lingers on the kiosk.
+const CHECK_IN_IDLE_TIMEOUT_MS = 180_000;
 const COUNTDOWN_START_MS = 10_000;
 const TICK_MS = 250;
 
@@ -105,13 +109,15 @@ export function IdleTimeoutProvider({ children, navigationRef }: Props) {
         return;
       }
 
-      if (elapsed >= IDLE_TIMEOUT_MS) {
+      const idleLimit = currentRoute === 'CheckIn' ? CHECK_IN_IDLE_TIMEOUT_MS : IDLE_TIMEOUT_MS;
+
+      if (elapsed >= idleLimit) {
         log('IDLE', `timeout reached (${elapsed}ms) — going home`);
         goToHome();
         return;
       }
 
-      const remaining = IDLE_TIMEOUT_MS - elapsed;
+      const remaining = idleLimit - elapsed;
       if (remaining <= COUNTDOWN_START_MS) {
         const sec = Math.ceil(remaining / 1000);
         if (countdownSecondsRef.current !== sec) {

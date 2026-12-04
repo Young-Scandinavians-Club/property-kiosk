@@ -10,6 +10,7 @@ import { AppNavigator } from '@/components/navigation/AppNavigator';
 import { ApiKeySetupScreen } from '@/components/screens/ApiKeySetupScreen';
 import { loadStoredApiConfig } from '@/lib/apiStorage';
 import { swrConfig } from '@/lib/swr';
+import { useQueueSync } from '@/lib/useQueueSync';
 
 import './global.css';
 
@@ -40,6 +41,9 @@ function AppContent() {
       cancelled = true;
     };
   }, []);
+
+  // Signed check-ins saved while offline are replayed once we have API config.
+  useQueueSync(status === 'ready');
 
   const handleConfigured = useCallback(() => setStatus('ready'), []);
 
