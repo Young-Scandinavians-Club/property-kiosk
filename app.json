@@ -35,14 +35,16 @@
     "userInterfaceStyle": "light",
     "assetBundlePatterns": ["**/*"],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.anonymous.ysc-property-kiosk"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.anonymous.ysc_property_kiosk"
+      "package": "com.anonymous.ysc_property_kiosk",
+      "permissions": ["android.permission.CAMERA"]
     }
   }
 }
