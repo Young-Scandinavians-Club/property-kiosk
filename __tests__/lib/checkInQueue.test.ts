@@ -33,7 +33,10 @@ describe('checkInQueue', () => {
       expect(isRetryableError(new ApiClientError('x', 503))).toBe(true);
       expect(isRetryableError(new ApiClientError('x', 408))).toBe(true);
       expect(isRetryableError(new ApiClientError('x', 429))).toBe(true);
-      expect(isRetryableError(new ApiClientError('x', 401))).toBe(false);
+      // A wrong or rotated kiosk key can be fixed in setup; the record must still go out.
+      expect(isRetryableError(new ApiClientError('x', 401))).toBe(true);
+      expect(isRetryableError(new ApiClientError('x', 403))).toBe(true);
+      expect(isRetryableError(new ApiClientError('x', 404))).toBe(false);
       expect(isRetryableError(new ApiClientError('x', 422))).toBe(false);
     });
   });
@@ -127,5 +130,47 @@ describe('checkInQueue', () => {
 
     expect(second).toEqual({ sent: 0, stillPending: 0, failed: 0 });
     expect(slow).toHaveBeenCalledTimes(1);
+  });
+
+  describe('backend identity', () => {
+    const tag = async (id: string, backend: string | null) => {
+      const item = await enqueue({ kind: 'check_in', payload: body(id) });
+      await AsyncStorage.setItem(
+        `pending-check-in:${item.id}`,
+        JSON.stringify({ ...item, backend })
+      );
+    };
+
+    it('replays a record only to the backend that created it', async () => {
+      await tag('ci-aaaaaaaa', 'https://prod.example.com');
+      await tag('ci-bbbbbbbb', 'https://sandbox.example.com');
+      const send = jest.fn().mockResolvedValue({});
+
+      const result = await flushQueue(send, 'https://sandbox.example.com');
+
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0]![0].payload.client_check_in_id).toBe('ci-bbbbbbbb');
+      expect(result).toEqual({ sent: 1, stillPending: 1, failed: 0 });
+      const left = await listQueue();
+      expect(left).toHaveLength(1);
+      expect(left[0]?.backend).toBe('https://prod.example.com');
+    });
+
+    it('sends everything when no backend filter is given', async () => {
+      await tag('ci-aaaaaaaa', 'https://prod.example.com');
+      const send = jest.fn().mockResolvedValue({});
+      await flushQueue(send);
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('storage failures', () => {
+    it('does not report an unreadable queue as empty', async () => {
+      await enqueue({ kind: 'check_in', payload: body('ci-aaaaaaaa') });
+      (AsyncStorage.getAllKeys as jest.Mock).mockRejectedValueOnce(new Error('disk'));
+
+      await expect(getQueueCounts()).rejects.toThrow('disk');
+      expect(await getQueueCounts()).toEqual({ pending: 1, failed: 0 });
+    });
   });
 });

@@ -669,7 +669,7 @@ describe('useCheckIn', () => {
         valid: true,
         signed_at: '2026-06-01T12:00:00Z',
         waiver_version: '2026-12-03.2',
-        expires_at: '2027-06-01T12:00:00Z',
+        expires_at: '2099-06-01T12:00:00Z',
       },
     };
     const form = (o: Partial<ReturningInputForm> = {}): ReturningInputForm => ({
@@ -704,7 +704,7 @@ describe('useCheckIn', () => {
         status: 'valid',
         waiverVersion: '2026-12-03.2',
         signedAt: '2026-06-01T12:00:00Z',
-        expiresAt: '2027-06-01T12:00:00Z',
+        expiresAt: '2099-06-01T12:00:00Z',
       });
     });
 
@@ -774,7 +774,7 @@ describe('useCheckIn', () => {
         status: 'valid' as const,
         waiverVersion: 'v',
         signedAt: '2026-06-01T12:00:00Z',
-        expiresAt: '2027-06-01T12:00:00Z',
+        expiresAt: '2099-06-01T12:00:00Z',
       };
 
       let error: string | null = null;
@@ -811,6 +811,24 @@ describe('useCheckIn', () => {
       expect(result.current.state.returning[1]?.role).toBe('adult_guest');
     });
 
+    it('refuses a one-tap arrival if the waiver expired before they confirmed', async () => {
+      const { result } = renderHook(() => useCheckIn());
+      await reachSigning(result);
+
+      let error: string | null = null;
+      act(() => {
+        error = result.current.actions.submitReturning(form(), {
+          status: 'valid',
+          waiverVersion: 'v',
+          signedAt: '2025-01-01T12:00:00Z',
+          expiresAt: new Date(Date.now() - 1000).toISOString(),
+        });
+      });
+
+      expect(error).toMatch(/expired/);
+      expect(result.current.state.returning).toEqual([]);
+    });
+
     it('checks in with a returning member and no new signatures', async () => {
       mockCheckIn.mockResolvedValue({ data: { id: 'ci1' } });
       const { result } = renderHook(() => useCheckIn());
@@ -821,7 +839,7 @@ describe('useCheckIn', () => {
           status: 'valid',
           waiverVersion: 'v',
           signedAt: '2026-06-01T12:00:00Z',
-          expiresAt: '2027-06-01T12:00:00Z',
+          expiresAt: '2099-06-01T12:00:00Z',
         });
       });
       await act(async () => {
@@ -855,7 +873,7 @@ describe('useCheckIn', () => {
             status: 'valid',
             waiverVersion: 'v',
             signedAt: '2026-06-01T12:00:00Z',
-            expiresAt: '2027-06-01T12:00:00Z',
+            expiresAt: '2099-06-01T12:00:00Z',
           }
         );
       });

@@ -511,7 +511,7 @@ export function CheckInScreen() {
                   </Text>
                 </Pressable>
                 <Pressable
-                  onPress={() => navigation.navigate('Landing')}
+                  onPress={() => navigation.popTo('Landing')}
                   className="w-full items-center rounded-xl bg-brand px-6 py-4 active:opacity-90">
                   <Text className="text-lg font-bold text-white">Return to Home</Text>
                 </Pressable>
@@ -629,7 +629,7 @@ export function CheckInScreen() {
 
               <View className="mt-10 w-full gap-3">
                 <Pressable
-                  onPress={() => navigation.navigate('Landing')}
+                  onPress={() => navigation.popTo('Landing')}
                   className="w-full items-center rounded-xl bg-brand px-6 py-4 active:opacity-90">
                   <Text className="text-lg font-bold text-white">Return to Home</Text>
                 </Pressable>

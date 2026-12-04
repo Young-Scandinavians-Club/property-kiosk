@@ -366,6 +366,10 @@ export function useCheckIn(options: UseCheckInOptions = {}) {
     ): string | null => {
       const task = tasks[taskIndex];
       if (!task) return 'Nothing to confirm right now.';
+      // The arrival is stamped now, so the waiver must still be valid now.
+      if (Date.parse(outcome.expiresAt) <= Date.now()) {
+        return 'Your waiver has expired. Please review and sign again.';
+      }
       const role = task.allowRoleChoice ? 'adult_guest' : task.role;
       const error = validateReturning(role, form, {
         requireHostAgreement: mode === 'check_in' && !!hostAgreement,

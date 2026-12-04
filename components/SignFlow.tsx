@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { CheckCircleIcon as CheckCircleSolidIcon } from 'react-native-heroicons/solid';
@@ -57,6 +57,12 @@ interface ReaderProps {
 function WaiverReader({ waiver, notice, onContinue, onUsePaper }: ReaderProps) {
   const [reachedEnd, setReachedEnd] = useState(false);
   const [viewportH, setViewportH] = useState(0);
+  const [contentH, setContentH] = useState(0);
+
+  // If everything already fits on screen there is nothing to scroll to. Derived
+  // from both measurements so it holds whichever one arrives first.
+  const fitsOnScreen = viewportH > 0 && contentH > 0 && contentH <= viewportH + 24;
+  const canContinue = reachedEnd || fitsOnScreen;
 
   const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
@@ -71,10 +77,7 @@ function WaiverReader({ waiver, notice, onContinue, onUsePaper }: ReaderProps) {
         className="flex-1"
         contentContainerStyle={{ padding: 24 }}
         onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
-        // If everything already fits on screen there is nothing to scroll to.
-        onContentSizeChange={(_w, h) => {
-          if (viewportH > 0 && h <= viewportH + 24) setReachedEnd(true);
-        }}
+        onContentSizeChange={(_w, h) => setContentH(h)}
         onScroll={onScroll}
         scrollEventThrottle={64}
         testID="waiver-scroll">
@@ -95,7 +98,7 @@ function WaiverReader({ waiver, notice, onContinue, onUsePaper }: ReaderProps) {
       </ScrollView>
 
       <View className="border-t border-zinc-200 bg-white p-6">
-        {!reachedEnd ? (
+        {!canContinue ? (
           <Text className="mb-3 text-center text-sm font-medium text-zinc-500">
             Scroll to the bottom to continue.
           </Text>
@@ -108,8 +111,8 @@ function WaiverReader({ waiver, notice, onContinue, onUsePaper }: ReaderProps) {
           </Pressable>
           <Pressable
             onPress={onContinue}
-            disabled={!reachedEnd}
-            accessibilityState={{ disabled: !reachedEnd }}
+            disabled={!canContinue}
+            accessibilityState={{ disabled: !canContinue }}
             className="flex-[2] items-center justify-center rounded-xl bg-brand py-4 active:opacity-90 disabled:opacity-40">
             <Text className="text-lg font-bold text-white">I’ve read it — continue</Text>
           </Pressable>
@@ -196,6 +199,11 @@ const inputClass =
 
 interface MinorDraft extends Minor {
   included: boolean;
+  /**
+   * Children already named on the booking keep that name: the guardian can leave
+   * one out, but editing the name would mark a different child as covered.
+   */
+  locked: boolean;
 }
 
 interface SignTaskProps {
@@ -234,7 +242,11 @@ function SignTask({
   const [drawing, setDrawing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [minorDrafts, setMinorDrafts] = useState<MinorDraft[]>(
-    uncoveredMinors.map((m) => ({ ...m, included: true }))
+    uncoveredMinors.map((m) => ({
+      ...m,
+      included: true,
+      locked: !!(m.first_name.trim() && m.last_name.trim()),
+    }))
   );
 
   const isGuardian = role === 'parent_guardian';
@@ -245,7 +257,13 @@ function SignTask({
   const addMinor = () =>
     setMinorDrafts((list) => [
       ...list,
-      { key: `child-manual-${list.length + 1}`, first_name: '', last_name: '', included: true },
+      {
+        key: `child-manual-${list.length + 1}`,
+        first_name: '',
+        last_name: '',
+        included: true,
+        locked: false,
+      },
     ]);
 
   const handleSign = () => {
@@ -341,26 +359,34 @@ function SignTask({
                 }`}>
                 {m.included ? <CheckCircleSolidIcon color="white" size={18} /> : null}
               </Pressable>
-              <TextInput
-                value={m.first_name}
-                onChangeText={(t) => updateMinor(m.key, { first_name: t })}
-                placeholder="First name"
-                placeholderTextColor="#94a3b8"
-                autoCapitalize="words"
-                autoCorrect={false}
-                accessibilityLabel="Child first name"
-                className="flex-1 rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-2 text-base text-zinc-900"
-              />
-              <TextInput
-                value={m.last_name}
-                onChangeText={(t) => updateMinor(m.key, { last_name: t })}
-                placeholder="Last name"
-                placeholderTextColor="#94a3b8"
-                autoCapitalize="words"
-                autoCorrect={false}
-                accessibilityLabel="Child last name"
-                className="flex-1 rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-2 text-base text-zinc-900"
-              />
+              {m.locked ? (
+                <Text className="flex-1 text-base font-semibold text-zinc-900">
+                  {m.first_name} {m.last_name}
+                </Text>
+              ) : (
+                <>
+                  <TextInput
+                    value={m.first_name}
+                    onChangeText={(t) => updateMinor(m.key, { first_name: t })}
+                    placeholder="First name"
+                    placeholderTextColor="#94a3b8"
+                    autoCapitalize="words"
+                    autoCorrect={false}
+                    accessibilityLabel="Child first name"
+                    className="flex-1 rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-2 text-base text-zinc-900"
+                  />
+                  <TextInput
+                    value={m.last_name}
+                    onChangeText={(t) => updateMinor(m.key, { last_name: t })}
+                    placeholder="Last name"
+                    placeholderTextColor="#94a3b8"
+                    autoCapitalize="words"
+                    autoCorrect={false}
+                    accessibilityLabel="Child last name"
+                    className="flex-1 rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-2 text-base text-zinc-900"
+                  />
+                </>
+              )}
             </View>
           ))}
           <Pressable onPress={addMinor} className="mt-3 self-start py-1">
@@ -655,6 +681,7 @@ function Welcome({
   seasonalNotice,
   onConfirm,
   onSignAgain,
+  onExpired,
 }: {
   task: SigningTask;
   identity: Identity;
@@ -663,6 +690,8 @@ function Welcome({
   seasonalNotice: string | null;
   onConfirm: (form: ReturningInputForm) => string | null;
   onSignAgain: () => void;
+  /** The waiver ran out while the welcome screen was open: a full signature is needed. */
+  onExpired: () => void;
 }) {
   const [hostAck, setHostAck] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -707,7 +736,11 @@ function Welcome({
       ) : null}
 
       <Pressable
-        onPress={() =>
+        onPress={() => {
+          if (Date.parse(outcome.expiresAt) <= Date.now()) {
+            onExpired();
+            return;
+          }
           setError(
             onConfirm({
               fullName: identity.fullName,
@@ -715,8 +748,8 @@ function Welcome({
               phone: identity.phone,
               hostAgreementAcknowledged: hostAck,
             })
-          )
-        }
+          );
+        }}
         className="mt-6 items-center rounded-xl bg-brand py-5 active:opacity-90">
         <Text className="text-xl font-bold text-white">Check in for this stay</Text>
       </Pressable>
@@ -774,6 +807,16 @@ export function SignFlow({
   );
   const [notice, setNotice] = useState<string | null>(null);
 
+  // A lookup may only move the signer along while they are still waiting for it.
+  // Choosing another path (or leaving) bumps this so a late result is ignored.
+  const lookupSeq = useRef(0);
+  useEffect(() => {
+    const seq = lookupSeq;
+    return () => {
+      seq.current += 1;
+    };
+  }, []);
+
   const applyOutcome = useCallback((id: Identity, result: CoverageOutcome) => {
     setIdentity(id);
     if (result.status === 'valid') {
@@ -788,21 +831,34 @@ export function SignFlow({
   // The member's waiver is looked up automatically through their booking.
   useEffect(() => {
     if (phase !== 'check') return;
-    let cancelled = false;
+    const seq = ++lookupSeq.current;
     onLookup(task, identity).then((result) => {
-      if (!cancelled) applyOutcome(identity, result);
+      if (seq === lookupSeq.current) applyOutcome(identity, result);
     });
-    return () => {
-      cancelled = true;
-    };
     // Run once on entry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (phase === 'check') {
     return (
-      <View className="flex-1 items-center justify-center p-6">
+      <View className="flex-1 items-center justify-center gap-4 p-6">
         <Text className="text-lg text-zinc-500">Checking for your waiver on file…</Text>
+        <Pressable
+          onPress={() => {
+            lookupSeq.current += 1;
+            setPhase('read');
+          }}
+          className="rounded-xl border-2 border-zinc-200 bg-white px-6 py-3 active:bg-zinc-50">
+          <Text className="text-base font-bold text-zinc-700">Skip the check and sign instead</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            lookupSeq.current += 1;
+            rest.onUsePaper();
+          }}
+          className="py-2">
+          <Text className="text-base font-bold text-zinc-500">Use the paper sign-in book</Text>
+        </Pressable>
       </View>
     );
   }
@@ -811,8 +867,15 @@ export function SignFlow({
     return (
       <Identify
         task={task}
-        onLookup={async (id) => applyOutcome(id, await onLookup(task, id))}
-        onFirstVisit={() => setPhase('read')}
+        onLookup={async (id) => {
+          const seq = ++lookupSeq.current;
+          const result = await onLookup(task, id);
+          if (seq === lookupSeq.current) applyOutcome(id, result);
+        }}
+        onFirstVisit={() => {
+          lookupSeq.current += 1;
+          setPhase('read');
+        }}
         onSkip={rest.onSkip}
         onUsePaper={rest.onUsePaper}
       />
@@ -830,6 +893,10 @@ export function SignFlow({
         onConfirm={(form) => onReturning(form, outcome)}
         onSignAgain={() => {
           setNotice(null);
+          setPhase('read');
+        }}
+        onExpired={() => {
+          setNotice(reasonNotice({ status: 'invalid', reason: 'expired' }));
           setPhase('read');
         }}
       />
@@ -927,7 +994,10 @@ export function SignReview({
         ) : null}
 
         {mode === 'late_guest' ? (
-          <Pressable onPress={onAddAnother} className="mt-6 self-start py-2">
+          <Pressable
+            onPress={onAddAnother}
+            disabled={isSubmitting}
+            className="mt-6 self-start py-2 disabled:opacity-40">
             <Text className="text-base font-bold text-brand">+ Add another person</Text>
           </Pressable>
         ) : null}

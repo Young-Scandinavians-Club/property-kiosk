@@ -434,6 +434,20 @@ describe('CheckInScreen', () => {
     expect(await screen.findByText(/You're all set!/)).toBeTruthy();
   });
 
+  it('"Return to Home" from the paper-book screen discards the signing session', async () => {
+    await openConfirm();
+    fireEvent.press(screen.getByText('Looks Good, Continue'));
+    fireEvent.press(await screen.findByText('Use the paper book'));
+    fireEvent.press(await screen.findByText('Return to Home'));
+
+    expect(await screen.findByLabelText('Young Scandinavians Club logo')).toBeTruthy();
+
+    // Going back into check-in starts from a blank search, not the previous session.
+    fireEvent.press(screen.getByText('Check in to cabin'));
+    const input = await screen.findByPlaceholderText('e.g. Smith');
+    expect(input.props.value).toBe('');
+  });
+
   it('tells people their sign-in was saved when the kiosk is offline', async () => {
     mockCheckIn.mockRejectedValue(new TypeError('Network request failed'));
     await openVehicles();

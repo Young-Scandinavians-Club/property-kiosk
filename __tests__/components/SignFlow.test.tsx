@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
-import { SignFlow } from '@/components/SignFlow';
+import { SignFlow, SignReview } from '@/components/SignFlow';
 import type { CoverageOutcome } from '@/hooks/useCheckIn';
 import { guardianTask, lateGuestTask } from '@/lib/signers';
 import type { SigningTask } from '@/lib/signers';
@@ -24,7 +24,7 @@ const VALID: CoverageOutcome = {
   status: 'valid',
   waiverVersion: '2026-12-03.2',
   signedAt: '2026-06-01T12:00:00Z',
-  expiresAt: '2027-06-01T12:00:00Z',
+  expiresAt: '2099-06-01T12:00:00Z',
 };
 
 const member: SigningTask = {
@@ -315,5 +315,152 @@ describe('SignFlow: returning visitors', () => {
     expect(await screen.findByTestId('waiver-scroll')).toBeTruthy();
     expect(screen.queryByText('Have you signed in here before?')).toBeNull();
     expect(onLookup).not.toHaveBeenCalled();
+  });
+});
+
+describe('SignFlow: review fixes', () => {
+  it('enables Continue when the waiver fits on screen, whichever measurement arrives first', async () => {
+    renderFlow(guardianTask(1));
+    const scroll = await screen.findByTestId('waiver-scroll');
+
+    // Content size first, then layout: previously this left Continue disabled forever.
+    fireEvent(scroll, 'contentSizeChange', 800, 400);
+    fireEvent(scroll, 'layout', { nativeEvent: { layout: { width: 800, height: 600 } } });
+
+    expect(screen.queryByText('Scroll to the bottom to continue.')).toBeNull();
+    fireEvent.press(screen.getByText('I’ve read it — continue'));
+    expect(await screen.findByText('I Agree & Sign')).toBeTruthy();
+  });
+
+  it('still requires scrolling when the waiver is taller than the screen', async () => {
+    renderFlow(guardianTask(1));
+    const scroll = await screen.findByTestId('waiver-scroll');
+    fireEvent(scroll, 'layout', { nativeEvent: { layout: { width: 800, height: 600 } } });
+    fireEvent(scroll, 'contentSizeChange', 800, 2500);
+    expect(screen.getByText('Scroll to the bottom to continue.')).toBeTruthy();
+  });
+
+  it('keeps children named on the booking bound to their names; blanks and new children are editable', async () => {
+    const { onSubmit } = renderFlow(guardianTask(1), {
+      uncoveredMinors: [
+        { key: 'child-1', first_name: 'Alex', last_name: 'Smith' },
+        { key: 'child-extra-2', first_name: '', last_name: '' },
+      ],
+    });
+    await readToEnd();
+
+    // Alex is shown as fixed text, not an input that could be retyped as another child.
+    expect(screen.getByText('Alex Smith')).toBeTruthy();
+    expect(screen.getAllByLabelText('Child first name')).toHaveLength(1);
+
+    // A guardian can leave a named child out.
+    fireEvent.press(screen.getByLabelText('Include Alex'));
+    fireEvent.changeText(screen.getByLabelText('Child first name'), 'Sam');
+    fireEvent.changeText(screen.getByLabelText('Child last name'), 'Smith');
+    fireEvent.changeText(screen.getByLabelText('Full name'), 'Pat Parent');
+    fireEvent.changeText(screen.getByLabelText('Phone'), '530-555-0101');
+    tickBoth();
+    fireEvent.press(screen.getByLabelText('Draw signature'));
+    fireEvent.press(screen.getByText('I Agree & Sign'));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        minors: [{ key: 'child-extra-2', first_name: 'Sam', last_name: 'Smith' }],
+      })
+    );
+  });
+
+  describe('pending lookups', () => {
+    const deferred = () => {
+      let resolve!: (v: CoverageOutcome) => void;
+      const promise = new Promise<CoverageOutcome>((r) => {
+        resolve = r;
+      });
+      return { promise, resolve };
+    };
+
+    it('lets the member skip a stalled check and ignores its late result', async () => {
+      const lookup = deferred();
+      renderFlow(member, { onLookup: jest.fn(() => lookup.promise) });
+
+      fireEvent.press(await screen.findByText('Skip the check and sign instead'));
+      expect(await screen.findByTestId('waiver-scroll')).toBeTruthy();
+
+      await act(async () => {
+        lookup.resolve(VALID);
+      });
+
+      // Still reading; the late "valid" did not yank them to Welcome.
+      expect(screen.queryByText(/Welcome back/)).toBeNull();
+      expect(screen.getByTestId('waiver-scroll')).toBeTruthy();
+    });
+
+    it('offers the paper book while the member check is pending', async () => {
+      const { onUsePaper } = renderFlow(member, { onLookup: jest.fn(() => new Promise(() => {})) });
+      fireEvent.press(await screen.findByText('Use the paper sign-in book'));
+      expect(onUsePaper).toHaveBeenCalled();
+    });
+
+    it('a guest who picks "first visit" is not moved by a lookup that finishes afterwards', async () => {
+      const lookup = deferred();
+      renderFlow(guest, { onLookup: jest.fn(() => lookup.promise) });
+      fireEvent.changeText(screen.getByLabelText('Full name to look up'), 'Sam Smith');
+      fireEvent.changeText(screen.getByLabelText('Email to look up'), 'sam@example.com');
+      fireEvent.press(screen.getByText('Find my waiver'));
+
+      fireEvent.press(screen.getByText(/First visit, or signing for a child/));
+      expect(await screen.findByTestId('waiver-scroll')).toBeTruthy();
+
+      await act(async () => {
+        lookup.resolve(VALID);
+      });
+
+      expect(screen.queryByText(/Welcome back/)).toBeNull();
+      expect(screen.getByTestId('waiver-scroll')).toBeTruthy();
+    });
+  });
+
+  it('sends a returning adult back to the waiver if it expired while the welcome screen was open', async () => {
+    const onReturning = jest.fn(() => null as string | null);
+    renderFlow(member, {
+      onReturning,
+      onLookup: jest.fn(async () => ({
+        ...VALID,
+        expiresAt: new Date(Date.now() - 1000).toISOString(),
+      })),
+    });
+
+    fireEvent.press(await screen.findByText('Check in for this stay'));
+
+    expect(onReturning).not.toHaveBeenCalled();
+    expect(await screen.findByText(/more than 12 months old/)).toBeTruthy();
+    expect(screen.getByTestId('waiver-scroll')).toBeTruthy();
+  });
+});
+
+describe('SignReview', () => {
+  const base = {
+    signatures: [],
+    returning: [],
+    skipped: [],
+    error: null,
+    onSubmit: jest.fn(),
+    onAddAnother: jest.fn(),
+  } as const;
+
+  it('disables "+ Add another person" while the save is in flight', () => {
+    const onAddAnother = jest.fn();
+    render(<SignReview {...base} mode="late_guest" isSubmitting onAddAnother={onAddAnother} />);
+    fireEvent.press(screen.getByText('+ Add another person'));
+    expect(onAddAnother).not.toHaveBeenCalled();
+  });
+
+  it('allows adding another person when nothing is being saved', () => {
+    const onAddAnother = jest.fn();
+    render(
+      <SignReview {...base} mode="late_guest" isSubmitting={false} onAddAnother={onAddAnother} />
+    );
+    fireEvent.press(screen.getByText('+ Add another person'));
+    expect(onAddAnother).toHaveBeenCalled();
   });
 });

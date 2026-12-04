@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { ApiClientError } from '@/api/client';
+import { getApiConfig } from '@/api/config';
 import type { AddSignaturesRequest, CheckInRequest } from '@/api/types';
 import { makeId } from '@/lib/ids';
 
@@ -18,6 +19,12 @@ export type QueuedPayload =
 
 export type QueuedItem = QueuedPayload & {
   id: string;
+  /**
+   * Base URL of the backend that was active when this was queued. A record is
+   * only ever replayed to that same backend, so switching environments in
+   * setup can never send it somewhere else (and then delete it).
+   */
+  backend: string | null;
   createdAt: string;
   attempts: number;
   /** Set when the server rejected it permanently (needs staff attention). */
@@ -33,10 +40,29 @@ export interface QueueCounts {
 const PREFIX = 'pending-check-in:';
 const keyFor = (id: string) => `${PREFIX}${id}`;
 
-/** Network failures and transient server errors are worth retrying; 4xx are not. */
+/** The backend the tablet is currently configured for, or null if not configured yet. */
+export function activeBackend(): string | null {
+  try {
+    return getApiConfig().baseUrl;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Network failures, transient server errors and 401/403 (a wrong or rotated kiosk
+ * key can be fixed in setup, after which the record must still go out) are worth
+ * retrying; other 4xx mean the server rejected the content itself.
+ */
 export function isRetryableError(err: unknown): boolean {
   if (err instanceof ApiClientError) {
-    return err.status >= 500 || err.status === 408 || err.status === 429;
+    return (
+      err.status >= 500 ||
+      err.status === 408 ||
+      err.status === 429 ||
+      err.status === 401 ||
+      err.status === 403
+    );
   }
   return true; // fetch() rejected: offline, DNS, timeout…
 }
@@ -45,6 +71,7 @@ export async function enqueue(item: QueuedPayload): Promise<QueuedItem> {
   const queued: QueuedItem = {
     ...item,
     id: makeId('q-'),
+    backend: activeBackend(),
     createdAt: new Date().toISOString(),
     attempts: 0,
   };
@@ -53,24 +80,24 @@ export async function enqueue(item: QueuedPayload): Promise<QueuedItem> {
   return queued;
 }
 
+/**
+ * All stored records, oldest first. Storage failures propagate: reporting an
+ * unreadable queue as an empty one would hide records that are still on the tablet.
+ */
 export async function listQueue(): Promise<QueuedItem[]> {
-  try {
-    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(PREFIX));
-    if (keys.length === 0) return [];
-    const pairs = await AsyncStorage.multiGet(keys);
-    const items: QueuedItem[] = [];
-    for (const [, value] of pairs) {
-      if (!value) continue;
-      try {
-        items.push(JSON.parse(value) as QueuedItem);
-      } catch {
-        // Unreadable entry: leave it in storage rather than deleting a signed record.
-      }
+  const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(PREFIX));
+  if (keys.length === 0) return [];
+  const pairs = await AsyncStorage.multiGet(keys);
+  const items: QueuedItem[] = [];
+  for (const [, value] of pairs) {
+    if (!value) continue;
+    try {
+      items.push(JSON.parse(value) as QueuedItem);
+    } catch {
+      // Unreadable entry: leave it in storage rather than deleting a signed record.
     }
-    return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  } catch {
-    return [];
   }
+  return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 export async function getQueueCounts(): Promise<QueueCounts> {
@@ -89,9 +116,13 @@ let flushing = false;
  * Try to send everything that is waiting. Successful items are deleted;
  * retryable failures stay queued; permanent rejections are kept but flagged so
  * a person can look at them (we never silently drop a signed record).
+ *
+ * With `backend` set, only records queued for that backend are sent; the rest
+ * stay queued untouched.
  */
 export async function flushQueue(
-  send: Sender
+  send: Sender,
+  backend?: string
 ): Promise<{ sent: number; stillPending: number; failed: number }> {
   if (flushing) return { sent: 0, stillPending: 0, failed: 0 };
   flushing = true;
@@ -99,6 +130,7 @@ export async function flushQueue(
   try {
     for (const item of await listQueue()) {
       if (item.failed) continue;
+      if (backend !== undefined && item.backend !== null && item.backend !== backend) continue;
       try {
         await send(item);
         await AsyncStorage.removeItem(keyFor(item.id));

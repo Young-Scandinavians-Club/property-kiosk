@@ -2,15 +2,18 @@ import NetInfo from '@react-native-community/netinfo';
 import { useEffect } from 'react';
 
 import { api } from '@/api';
-import { flushQueue, type QueuedItem } from '@/lib/checkInQueue';
+import { activeBackend, flushQueue, type QueuedItem } from '@/lib/checkInQueue';
 
 /** Replay one queued record against the API. */
 export function sendQueuedItem(item: QueuedItem): Promise<unknown> {
   return item.kind === 'check_in' ? api.checkIn(item.payload) : api.addSignatures(item.payload);
 }
 
-export function flushPending() {
-  return flushQueue(sendQueuedItem);
+/** Replay waiting records, but only to the backend that is currently configured. */
+export async function flushPending() {
+  const backend = activeBackend();
+  if (backend === null) return { sent: 0, stillPending: 0, failed: 0 };
+  return flushQueue(sendQueuedItem, backend);
 }
 
 const RETRY_INTERVAL_MS = 60_000;
