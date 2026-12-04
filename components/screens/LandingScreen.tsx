@@ -23,9 +23,11 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { getSelectedProperty } from '@/api';
 import type { Event } from '@/api';
 import { AdminPanel } from '@/components/AdminPanel';
+import { ChristmasDecor } from '@/components/ChristmasDecor';
 import { useNavigation } from '@/components/navigation/types';
 import { CONTENT_MAX_WIDTH, cardShadow } from '@/components/ui';
 import { buildCoverUrl, formatEventDate, formatEventTime } from '@/lib/eventDisplay';
+import { useChristmasSeason } from '@/lib/season';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
 import { useQueueCounts } from '@/lib/useQueueCounts';
 import { useUpcomingEvents } from '@/lib/useUpcomingEvents';
@@ -35,23 +37,29 @@ function PrimaryActionButton({
   description,
   icon,
   onPress,
+  christmas,
 }: {
   label: string;
   description: string;
   icon: ReactNode;
   onPress: () => void;
+  christmas: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       android_ripple={{ color: 'rgba(255,255,255,0.25)' }}
-      style={primaryShadow}
-      className="min-h-[104px] w-full flex-row items-center gap-5 overflow-hidden rounded-3xl bg-blue-700 px-6 py-6 active:scale-[0.99] active:bg-blue-800">
+      style={christmas ? primaryShadowChristmas : primaryShadow}
+      className={`min-h-[104px] w-full flex-row items-center gap-5 overflow-hidden rounded-3xl px-6 py-6 active:scale-[0.99] ${
+        christmas ? 'bg-red-700 active:bg-red-800' : 'bg-blue-700 active:bg-blue-800'
+      }`}>
       <View className="h-14 w-14 items-center justify-center rounded-full bg-white/20">{icon}</View>
       <View className="flex-1">
         <Text className="text-2xl font-bold text-white">{label}</Text>
-        <Text className="mt-1 text-base text-blue-100">{description}</Text>
+        <Text className={`mt-1 text-base ${christmas ? 'text-red-100' : 'text-blue-100'}`}>
+          {description}
+        </Text>
       </View>
       <ChevronRightIcon color="white" size={28} />
     </Pressable>
@@ -62,19 +70,26 @@ function MenuTile({
   label,
   icon,
   onPress,
+  christmas,
 }: {
   label: string;
   icon: ReactNode;
   onPress: () => void;
+  christmas: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      android_ripple={{ color: 'rgba(12,105,233,0.12)' }}
+      android_ripple={{ color: christmas ? 'rgba(21,128,61,0.12)' : 'rgba(12,105,233,0.12)' }}
       style={cardShadow}
       className="min-w-[240px] flex-1 flex-row items-center gap-4 overflow-hidden rounded-3xl bg-white p-5 active:scale-[0.99] active:bg-zinc-50">
-      <View className="h-12 w-12 items-center justify-center rounded-full bg-blue-100">{icon}</View>
+      <View
+        className={`h-12 w-12 items-center justify-center rounded-full ${
+          christmas ? 'bg-green-100' : 'bg-blue-100'
+        }`}>
+        {icon}
+      </View>
       <Text className="flex-1 text-lg font-semibold text-zinc-900">{label}</Text>
       <ChevronRightIcon color="#a1a1aa" size={20} />
     </Pressable>
@@ -144,6 +159,8 @@ const primaryShadow = {
   elevation: 6,
 } as const;
 
+const primaryShadowChristmas = { ...primaryShadow, shadowColor: '#b91c1c' } as const;
+
 const styles = StyleSheet.create({
   eventCard: { width: CARD_SIZE, height: CARD_SIZE },
   eventCardFallback: { backgroundColor: '#27272a' },
@@ -207,6 +224,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#e0f2fe',
     opacity: 0.6,
   },
+  blobAChristmas: { backgroundColor: '#fee2e2' },
+  blobBChristmas: { backgroundColor: '#dcfce7' },
 });
 
 function UpcomingEventsSection({
@@ -278,6 +297,8 @@ export function LandingScreen() {
     isStale: eventsStale,
   } = useUpcomingEvents();
   const queue = useQueueCounts();
+  const christmas = useChristmasSeason();
+  const accent = christmas ? '#15803d' : '#0c69e9';
 
   // Hidden admin entry: tap the logo 7 times within a few seconds.
   const [adminOpen, setAdminOpen] = useState(false);
@@ -296,8 +317,9 @@ export function LandingScreen() {
   return (
     <SafeAreaView className="flex-1 bg-zinc-50" edges={['top']}>
       {/* Soft decorative blobs behind the hero */}
-      <View pointerEvents="none" style={styles.blobA} />
-      <View pointerEvents="none" style={styles.blobB} />
+      <View pointerEvents="none" style={[styles.blobA, christmas && styles.blobAChristmas]} />
+      <View pointerEvents="none" style={[styles.blobB, christmas && styles.blobBChristmas]} />
+      {christmas ? <ChristmasDecor /> : null}
 
       <ScrollView
         className="flex-1"
@@ -320,8 +342,11 @@ export function LandingScreen() {
               />
             </Pressable>
             <View className="mt-5 items-center">
-              <Text className="text-sm font-bold uppercase tracking-widest text-blue-700">
-                Welcome to
+              <Text
+                className={`text-sm font-bold uppercase tracking-widest ${
+                  christmas ? 'text-red-700' : 'text-blue-700'
+                }`}>
+                {christmas ? '🎄 God Jul · Welcome to 🎄' : 'Welcome to'}
               </Text>
               <Text className="mt-1 text-center text-4xl font-black text-zinc-900">
                 {info?.name ?? 'YSC Property'}
@@ -354,6 +379,7 @@ export function LandingScreen() {
               description="Sign in and register your vehicles"
               icon={<CheckCircleIcon color="white" size={30} />}
               onPress={() => navigation.navigate('CheckIn')}
+              christmas={christmas}
             />
           </Animated.View>
 
@@ -364,13 +390,15 @@ export function LandingScreen() {
             <View className="flex-row flex-wrap gap-4">
               <MenuTile
                 label="Who I'm staying with"
-                icon={<ClipboardDocumentCheckIcon color="#0c69e9" size={24} />}
+                icon={<ClipboardDocumentCheckIcon color={accent} size={24} />}
                 onPress={() => navigation.navigate('Group')}
+                christmas={christmas}
               />
               <MenuTile
                 label="Rules & cabin info"
-                icon={<InformationCircleIcon color="#0c69e9" size={24} />}
+                icon={<InformationCircleIcon color={accent} size={24} />}
                 onPress={() => navigation.navigate('RulesInfo')}
+                christmas={christmas}
               />
             </View>
           </Animated.View>
