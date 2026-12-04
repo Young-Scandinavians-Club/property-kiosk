@@ -27,7 +27,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
-      ]
+      ],
+      "./plugins/withKioskLockTask"
     ],
     "orientation": "default",
     "icon": "./assets/icon.png",

@@ -13,8 +13,12 @@ web-build/
 
 
 
-ios
-android
+/ios
+/android
+# Gradle output of local native modules (modules/*/android is source, so it isn't ignored wholesale)
+modules/*/android/build/
+modules/*/android/.gradle/
+modules/*/android/.cxx/
 
 # macOS
 .DS_Store
