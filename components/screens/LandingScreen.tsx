@@ -28,6 +28,7 @@ import { useNavigation } from '@/components/navigation/types';
 import { CONTENT_MAX_WIDTH, cardShadow } from '@/components/ui';
 import { buildCoverUrl, formatEventDate, formatEventTime } from '@/lib/eventDisplay';
 import { DURATION, enterRise } from '@/lib/motion';
+import { nordicBackdropColors } from '@/lib/nordicColors';
 import { useChristmasSeason } from '@/lib/season';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
 import { useQueueCounts } from '@/lib/useQueueCounts';
@@ -212,8 +213,7 @@ const styles = StyleSheet.create({
     width: 360,
     height: 360,
     borderRadius: 180,
-    backgroundColor: '#dbeafe',
-    opacity: 0.7,
+    opacity: 0.14,
   },
   blobB: {
     position: 'absolute',
@@ -222,11 +222,11 @@ const styles = StyleSheet.create({
     width: 280,
     height: 280,
     borderRadius: 140,
-    backgroundColor: '#e0f2fe',
-    opacity: 0.6,
+    opacity: 0.12,
   },
-  blobAChristmas: { backgroundColor: '#fee2e2' },
-  blobBChristmas: { backgroundColor: '#dcfce7' },
+  // Christmas keeps its own pale red/green rather than the Nordic rotation.
+  blobAChristmas: { backgroundColor: '#fee2e2', opacity: 0.7 },
+  blobBChristmas: { backgroundColor: '#dcfce7', opacity: 0.6 },
 });
 
 function UpcomingEventsSection({
@@ -300,6 +300,9 @@ export function LandingScreen() {
   const queue = useQueueCounts();
   const christmas = useChristmasSeason();
   const accent = christmas ? '#15803d' : '#0c69e9';
+  // Background circles rotate through the Nordic country colors, one step per day. Cheap to
+  // recompute, so it just follows whenever the screen re-renders.
+  const blobColors = nordicBackdropColors();
 
   // Hidden admin entry: tap the logo 7 times within a few seconds.
   const [adminOpen, setAdminOpen] = useState(false);
@@ -318,8 +321,20 @@ export function LandingScreen() {
   return (
     <SafeAreaView className="flex-1 bg-zinc-50" edges={['top']}>
       {/* Soft decorative blobs behind the hero */}
-      <View pointerEvents="none" style={[styles.blobA, christmas && styles.blobAChristmas]} />
-      <View pointerEvents="none" style={[styles.blobB, christmas && styles.blobBChristmas]} />
+      <View
+        pointerEvents="none"
+        style={[
+          styles.blobA,
+          christmas ? styles.blobAChristmas : { backgroundColor: blobColors[0] },
+        ]}
+      />
+      <View
+        pointerEvents="none"
+        style={[
+          styles.blobB,
+          christmas ? styles.blobBChristmas : { backgroundColor: blobColors[1] },
+        ]}
+      />
       {christmas ? <ChristmasDecor /> : null}
 
       <ScrollView
