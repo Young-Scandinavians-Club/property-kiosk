@@ -1,4 +1,4 @@
-import type { PropertyInfo } from '@/api';
+import type { PropertyInfo, PropertySlug } from '@/api';
 import { sha256Hex } from '@/lib/sha256';
 
 /**
@@ -7,19 +7,20 @@ import { sha256Hex } from '@/lib/sha256';
  * signature so the club can later prove which version a signer saw
  * (Cal. Civ. Code § 1633.9 attribution).
  *
- * ⚠️  The release / consent / guardian wording below is a plain-language DRAFT
- * written to match the California requirements in docs/COMPLIANCE.md. It must
+ * ⚠️  The consent / assumption-of-risk / release / medical / guardian wording below
+ * is a DRAFT written to match the California requirements in docs/COMPLIANCE.md. It must
  * be reviewed by a California attorney (and the club's insurance broker) before
  * the paper book is retired. Bump WAIVER_VERSION whenever any of it changes.
  */
-export const WAIVER_VERSION = '2026-12-03.2';
+export const WAIVER_VERSION = '2026-12-03.3';
 
 /** How long a signed waiver keeps covering a returning adult (must match the backend, 365 days). */
 export const WAIVER_VALIDITY_MONTHS = 12;
 
 export const CLUB_NAME = 'Young Scandinavians Club (YSC)';
 
-export type WaiverSectionKind = 'electronic' | 'rules' | 'release' | 'guardian';
+export type WaiverSectionKind =
+  'electronic' | 'rules' | 'assumption' | 'release' | 'medical' | 'guardian' | 'general';
 
 export interface WaiverSection {
   id: string;
@@ -37,12 +38,56 @@ export interface WaiverDocument {
   sha256: string;
 }
 
+/**
+ * Courts enforce an express assumption of risk more reliably when the specific,
+ * foreseeable hazards are named. Hazards and address are per property.
+ * ⚠️ Clear Lake's list is a generic placeholder: the club must supply the real
+ * hazards before the Clear Lake kiosk relies on it.
+ */
+interface PropertyProfile {
+  address: string | null;
+  hazards: readonly string[];
+}
+
+const PROPERTY_PROFILES: Record<PropertySlug, PropertyProfile> = {
+  tahoe: {
+    address: '2685 Cedar Lane, Homewood, CA 96141',
+    hazards: [
+      'snow, ice, freezing temperatures, and slippery driveways, decks, walkways, and stairs',
+      'steep interior stairs',
+      'operation of a wood-burning stove and heating equipment',
+      'contact with the cabin’s electric bear-deterrent wire system',
+      'encounters with bears and other wildlife',
+      'mountain and winter driving hazards',
+      'limited or delayed access to emergency medical services, and no staff on site',
+    ],
+  },
+  clear_lake: {
+    address: null,
+    hazards: [
+      'stairs, decks, docks, and uneven ground',
+      'water and lake activities',
+      'operation of fireplaces, stoves, and heating equipment',
+      'fire and wildfire smoke',
+      'encounters with wildlife',
+      'rural road and driving hazards',
+      'limited or delayed access to emergency medical services, and no staff on site',
+    ],
+  },
+};
+
+function profileFor(info: PropertyInfo | undefined | null): PropertyProfile {
+  return PROPERTY_PROFILES[info?.property ?? 'tahoe'];
+}
+
 export const ELECTRONIC_CONSENT_SECTION: WaiverSection = {
   id: 'electronic-consent',
   kind: 'electronic',
   title: 'Signing electronically',
   body: [
-    'By using this kiosk you agree to read and sign the property rules and the liability release below **electronically**. Your typed name and the signature you draw on this screen have the same legal effect as a handwritten signature on paper.',
+    'By using this kiosk you consent to read and sign this agreement **electronically** (California Uniform Electronic Transactions Act, Civ. Code § 1633.1 et seq.). Your typed name and the signature you draw on this screen have the same legal effect as a handwritten signature on paper.',
+    '',
+    `This agreement covers your current stay **and your later visits for ${WAIVER_VALIDITY_MONTHS} months from the date you sign**, or until YSC issues an updated version that requires a new signature, whichever comes first.`,
     '',
     'You do **not** have to sign electronically. If you prefer, choose **Use the paper sign-in book** and sign the paper book kept at the cabin instead. You can also choose this before you sign.',
     '',
@@ -50,28 +95,52 @@ export const ELECTRONIC_CONSENT_SECTION: WaiverSection = {
   ].join('\n'),
 };
 
+export function buildAssumptionOfRiskSection(
+  propertyName: string,
+  profile: PropertyProfile
+): WaiverSection {
+  const where = profile.address ? `${propertyName} (${profile.address})` : propertyName;
+  return {
+    id: 'assumption-of-risk',
+    kind: 'assumption',
+    title: 'Express assumption of risk',
+    body: [
+      `I understand that staying at ${where}, an unstaffed property, involves inherent and substantial risks of personal injury, illness, death, and property damage. These risks include, without limitation:`,
+      '',
+      ...profile.hazards.map((h) => `- ${h}`),
+      '',
+      'I knowingly and voluntarily assume all such risks, both known and unknown, from my presence at and use of the property and its grounds.',
+    ].join('\n'),
+  };
+}
+
 export function buildReleaseSection(propertyName: string): WaiverSection {
   return {
     id: 'release',
     kind: 'release',
-    title: 'RELEASE OF LIABILITY AND ASSUMPTION OF RISK — PLEASE READ CAREFULLY',
+    title: 'RELEASE OF LIABILITY AND WAIVER OF ORDINARY NEGLIGENCE — PLEASE READ CAREFULLY',
     body: [
       '**By signing, you give up legal rights.**',
       '',
-      `I understand that staying at and using ${propertyName}, including its buildings, grounds, parking, roads, stairs, decks, heating and fireplaces, kitchen and water systems, and surrounding outdoor areas, involves risks of injury, illness, death and property damage. These include risks from weather, snow and ice, falling trees and branches, wildlife, fire, and the condition of the property. I voluntarily accept these risks.`,
+      `**TO THE FULLEST EXTENT PERMITTED BY CALIFORNIA LAW, I, ON BEHALF OF MYSELF, MY HEIRS, EXECUTORS, ADMINISTRATORS, AND ASSIGNS, RELEASE, WAIVE, AND AGREE NOT TO SUE ${CLUB_NAME.toUpperCase()}, ITS BOARD OF DIRECTORS, OFFICERS, CABIN MASTERS, VOLUNTEERS, EMPLOYEES, AND AGENTS (THE "RELEASED PARTIES") FROM ANY CLAIM, DEMAND, OR LIABILITY FOR PERSONAL INJURY, ILLNESS, DEATH, OR LOSS OF PROPERTY ARISING OUT OF MY STAY AT OR USE OF ${propertyName.toUpperCase()}, WHETHER CAUSED BY THE ORDINARY NEGLIGENCE OF THE RELEASED PARTIES OR OTHERWISE.**`,
       '',
-      `**I RELEASE AND AGREE NOT TO SUE ${CLUB_NAME.toUpperCase()}, ITS DIRECTORS, OFFICERS, VOLUNTEERS, EMPLOYEES, MEMBERS AND AGENTS (THE "CLUB") FROM ANY CLAIM FOR INJURY, ILLNESS, DEATH OR LOSS OF PROPERTY ARISING FROM MY STAY OR MY USE OF THE PROPERTY, INCLUDING CLAIMS ARISING FROM THE CLUB'S ORDINARY NEGLIGENCE.**`,
-      '',
-      "This release does not apply to the Club's gross negligence, willful misconduct, or violations of law, or to anything California law does not allow to be released.",
+      'This release does not apply to gross negligence, willful misconduct, or liability that cannot be waived under California Civil Code § 1668.',
       '',
       'I am responsible for my own conduct and for the conduct of any minors I am responsible for. I have read the property rules above and agree to follow them.',
-      '',
-      `**This release covers this visit and my later visits to the property for ${WAIVER_VALIDITY_MONTHS} months from the date I sign,** unless the Club changes the rules or this release, in which case I will be asked to sign the new version on my next visit.`,
       '',
       '**I am signing for myself.** I understand that no one else, including the member who made the booking, can sign this release for me if I am an adult.',
     ].join('\n'),
   };
 }
+
+export const MEDICAL_SECTION: WaiverSection = {
+  id: 'emergency-medical',
+  kind: 'medical',
+  title: 'Emergency medical authorization',
+  body: [
+    'If I am injured or ill and cannot communicate my consent, I authorize YSC representatives or emergency personnel to arrange emergency medical care and transportation for me, **at my own expense**.',
+  ].join('\n'),
+};
 
 export const GUARDIAN_SECTION: WaiverSection = {
   id: 'guardian',
@@ -80,11 +149,20 @@ export const GUARDIAN_SECTION: WaiverSection = {
   body: [
     'This applies only if you are signing as a **parent or legal guardian** of the minors you list.',
     '',
-    'On behalf of each minor I list, I agree to the property rules and I give the release above, **including claims arising from the Club’s ordinary negligence**, for that minor’s claims.',
+    'On behalf of each minor I list, I consent to the minor staying at the property, and I agree to the property rules, the assumption of risk, the emergency medical authorization, and the release above, **including claims arising from the Released Parties’ ordinary negligence**, for that minor’s claims.',
     '',
-    'I confirm that I am the minor’s parent or legal guardian. I understand that an adult who is not a minor’s parent or legal guardian cannot sign for that minor.',
+    'I confirm that I am the minor’s parent or legal guardian. I understand that an adult who is not a minor’s parent or legal guardian cannot sign for that minor, including another family’s children.',
     '',
     '**This applies to this visit only.** A parent or legal guardian signs again for the minor on each visit.',
+  ].join('\n'),
+};
+
+export const GENERAL_SECTION: WaiverSection = {
+  id: 'general',
+  kind: 'general',
+  title: 'Severability and governing law',
+  body: [
+    'This agreement is governed by the laws of the State of California. If any provision is held invalid or unenforceable, the remaining provisions stay in full force and effect.',
   ].join('\n'),
 };
 
@@ -121,17 +199,21 @@ export function rulesSectionsFromInfo(info: PropertyInfo | undefined | null): Wa
 }
 
 /**
- * Compose the document a signer sees: consent → rules → release → guardian
- * addendum. Everyone sees (and hashes) the same document, so one hash covers
- * every signature in a check-in.
+ * Compose the document a signer sees: consent → rules → assumption of risk →
+ * release → emergency medical → guardian addendum → governing law. Everyone sees
+ * (and hashes) the same document, so one hash covers every signature in a
+ * check-in.
  */
 export function buildWaiverDocument(info: PropertyInfo | undefined | null): WaiverDocument {
   const propertyName = info?.name ?? CLUB_NAME;
   const sections: WaiverSection[] = [
     ELECTRONIC_CONSENT_SECTION,
     ...rulesSectionsFromInfo(info),
+    buildAssumptionOfRiskSection(propertyName, profileFor(info)),
     buildReleaseSection(propertyName),
+    MEDICAL_SECTION,
     GUARDIAN_SECTION,
+    GENERAL_SECTION,
   ];
 
   const text = [
@@ -157,7 +239,7 @@ export function hasRules(doc: WaiverDocument): boolean {
  * ⚠️ DRAFT wording: needs California counsel review (indemnity clauses are
  * strictly construed). Bump HOST_AGREEMENT_VERSION when it changes.
  */
-export const HOST_AGREEMENT_VERSION = '2026-12-03.1';
+export const HOST_AGREEMENT_VERSION = '2026-12-03.2';
 
 export interface HostAgreementDocument {
   version: string;
@@ -175,10 +257,10 @@ export function buildHostAgreement(propertyName: string | undefined): HostAgreem
   const body = [
     `As the member who reserved ${place}, I agree that for this stay:`,
     '',
-    '- I am responsible for **damage to the property** and for **extra cleaning** caused by me or anyone in my party, and I will pay the Club’s reasonable costs.',
-    '- I am responsible for making sure everyone in my party **follows the property rules**, and I understand the Club may charge for or act on violations.',
-    '- I will make sure **every adult in my party signs for themselves**, and that a parent or legal guardian signs for each child. I understand that I cannot sign the liability release for another adult or for someone else’s child.',
-    `- To the extent California law allows, if a person in my party who has not signed the liability release brings a claim against the Club, I will indemnify the Club for that claim. I understand this does not replace each adult’s own signature.`,
+    '- **Financial responsibility.** I am responsible for all registered and unregistered guests in my party. I will reimburse YSC for property damage, excessive cleaning, towing or municipal fines, bear-trash or bear-wire violations, and unpaid or unauthorized guests caused by me or my guests, and I authorize YSC to charge my payment method on file or assess member penalties under club policy.',
+    '- **Rules.** I will make sure everyone in my party follows the property rules.',
+    '- **Everyone signs for themselves.** Before they use the cabin, I will make sure **every adult guest (18+) completes their own liability waiver**, and that a **parent or legal guardian signs for each minor**. I understand I cannot sign the liability release for another adult or for someone else’s child.',
+    '- **Indemnity.** To the extent California law allows, I will indemnify, defend, and hold harmless the Released Parties from claims, losses, and expenses (including reasonable attorneys’ fees) brought by third parties, including unregistered or unsigned guests I permit on the property, arising from my breach of this agreement or the negligent or willful acts of me or my guests. This does not replace each adult’s own signature.',
     '',
     'This host agreement applies to this reservation only.',
   ].join('\n');

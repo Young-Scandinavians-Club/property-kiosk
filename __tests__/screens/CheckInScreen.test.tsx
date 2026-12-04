@@ -305,9 +305,11 @@ describe('CheckInScreen', () => {
     await openVehicles();
     fireEvent.press(screen.getByText('Continue to sign'));
 
-    expect(await screen.findByText(/RELEASE OF LIABILITY AND ASSUMPTION OF RISK/)).toBeTruthy();
+    expect(
+      await screen.findByText(/RELEASE OF LIABILITY AND WAIVER OF ORDINARY NEGLIGENCE/)
+    ).toBeTruthy();
     expect(screen.getByText('Quiet after 10pm.')).toBeTruthy();
-    expect(screen.getByText(/ORDINARY NEGLIGENCE/)).toBeTruthy();
+    expect(screen.getByText(/ORDINARY NEGLIGENCE OF THE RELEASED PARTIES/)).toBeTruthy();
     expect(screen.getByText('Scroll to the bottom to continue.')).toBeTruthy();
 
     const next = screen.getByText('I’ve read it — continue');

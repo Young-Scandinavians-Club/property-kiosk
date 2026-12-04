@@ -98,9 +98,9 @@ describe('SignFlow: reading and signing', () => {
     await toReader();
 
     expect(screen.getByText('Signing electronically')).toBeTruthy();
-    expect(screen.getByText(/RELEASE OF LIABILITY AND ASSUMPTION OF RISK/)).toBeTruthy();
+    expect(screen.getByText(/RELEASE OF LIABILITY AND WAIVER OF ORDINARY NEGLIGENCE/)).toBeTruthy();
     expect(screen.getByText(/If you are signing for a child/)).toBeTruthy();
-    expect(screen.getByText(/covers this visit and my later visits/)).toBeTruthy();
+    expect(screen.getByText(/later visits for 12 months/)).toBeTruthy();
     expect(screen.queryByText('I Agree & Sign')).toBeNull();
   });
 
