@@ -31,7 +31,8 @@ rules and the liability release. The kiosk replaces that book.
    the booking's last name and pick the already-checked-in stay ("late arrival").
 7. **Returning visitors.** Before reading the waiver, the member is looked up
    automatically through their booking, and each adult guest is asked "Have you
-   signed in here before?" (name plus the email or phone they signed with). If
+   signed in here before?" (name plus the email they signed with; the kiosk
+   doesn't ask for a phone number, though the server can still match on one). If
    they have a valid waiver, they get **"Welcome back — waiver vX signed on
    [date]"**, the current seasonal notice, and a single **"Check in for this
    stay"** tap (an arrival is logged; nothing is re-signed). Otherwise they read
@@ -54,7 +55,7 @@ rules and the liability release. The kiosk replaces that book.
 | **Member can't sign for the group** | Unchanged: the member's signature never covers other adults or other people's children. The member's group-level promises live in the separate **host responsibility agreement** (property damage, rule compliance, guest-claim indemnity), accepted every stay and stored by hash on the member's arrival row. It is explicitly *not* a substitute for each adult's signature. |
 | **Reusable waiver vs per-visit arrival** | `waiver_versions` / `check_in_signatures` hold the reusable signature; `check_in_arrivals` is the per-stay headcount (who is in the cabin, `signed` or `returning`, with the host agreement). The release text says it covers visits for 12 months or until the club changes it. |
 | **Re-sign when…** | **Version changes**: coverage requires the signature's waiver hash to equal the hash of the text the kiosk is about to show, so any edit to the release *or the rules content* forces a re-sign. **12 months**: coverage requires the signature to be younger than 365 days (server time). **Minor turns 18**: children are never matched; a parent/guardian signs for them every visit, so no birth dates are collected. **Identity can't be matched**: guests are matched only on full name (case/space-insensitive) **and** a matching email or phone; the member only through the booking's owner. Anything else, or any lookup failure (offline), falls back to a full signature. The server re-verifies coverage at check-in, so a kiosk can't assert it. |
-| **Every adult signs for themselves** | One signing task per adult (`buildAdultTasks`); the member can't sign for guests; guests can only be skipped to "sign when they arrive". |
+| **Every adult signs for themselves** | One signing task per adult (`buildAdultTasks`); the member can't sign for guests. The sign step opens on a "Who's checking in?" list (`lib/roster.ts`, `PartyRoster`) showing every adult and child on the booking and whether they've signed; the main button always leads to the next unsigned person, and there is no per-person skip. The only way to finish with people unsigned is a deliberate link that opens a warning naming each of them (they then sign on the tablet when they arrive). |
 | **Minors** (Fam. Code § 6710; *Hohe*) | `parent_guardian` role requires naming each child; the guardian clause is shown to every signer; the app loops until every child on the booking is covered or explicitly deferred. |
 | **Cabin-specific assumption of risk** | Its own section naming the real hazards per property (`PROPERTY_PROFILES` in `lib/waiver.ts`): Tahoe lists snow/ice, steep interior stairs, wood-burning stove, electric bear-deterrent wire, bears/wildlife, winter driving, no on-site staff or quick medical care. **Clear Lake's list is a generic placeholder: the club must supply the real hazards.** |
 | **Emergency medical authorization** | Its own section (signer's expense); the guardian clause extends it to listed minors. |
@@ -70,7 +71,8 @@ rules and the liability release. The kiosk replaces that book.
 
 ## Limits of returning-visitor matching
 
-- A guest's "waiver on file" is found by **typed name + email/phone**, so someone
+- A guest's "waiver on file" is found by **typed name + email** (the kiosk's lookup form no longer asks for a phone
+  number, so guests who signed with only a phone are asked to sign again), so someone
   who types another guest's name and contact can be treated as that guest. The
   record still shows who tapped, when, on which kiosk, and the earlier signature
   it relied on, but it is weaker than a fresh signature. Counsel/insurer should

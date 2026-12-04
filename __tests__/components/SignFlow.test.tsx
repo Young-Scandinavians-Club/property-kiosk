@@ -31,13 +31,11 @@ const member: SigningTask = {
   key: 'member',
   role: 'member',
   suggestedName: 'Jane Member',
-  canSkip: false,
 };
 const guest: SigningTask = {
   key: 'adult-1',
   role: 'adult_guest',
   suggestedName: 'Sam Smith',
-  canSkip: true,
 };
 
 type Props = Parameters<typeof SignFlow>[0];
@@ -46,24 +44,23 @@ function renderFlow(task: SigningTask, extra: Partial<Props> = {}) {
   const onLookup = jest.fn(async () => NONE as CoverageOutcome);
   const onReturning = jest.fn(() => null as string | null);
   const onSubmit = jest.fn(() => null as string | null);
-  const onSkip = jest.fn();
+  const onBack = jest.fn();
   const onUsePaper = jest.fn();
   render(
     <SignFlow
       waiver={waiver}
       task={task}
-      position={{ index: 1, total: 1 }}
       uncoveredMinors={[]}
       hostAgreement={null}
       onLookup={onLookup}
       onReturning={onReturning}
       onSubmit={onSubmit}
-      onSkip={onSkip}
+      onBack={onBack}
       onUsePaper={onUsePaper}
       {...extra}
     />
   );
-  return { onLookup, onReturning, onSubmit, onSkip, onUsePaper };
+  return { onLookup, onReturning, onSubmit, onBack, onUsePaper };
 }
 
 /** Get past the "have you signed before?" step (guests) to the reader. */
@@ -111,6 +108,40 @@ describe('SignFlow: reading and signing', () => {
     expect(onUsePaper).toHaveBeenCalled();
   });
 
+  it('lets a guardian remove a child they added, but not the children from the booking', async () => {
+    const { onSubmit } = renderFlow(guardianTask(1), {
+      uncoveredMinors: [{ key: 'child-g3', first_name: 'Kid', last_name: 'Smith' }],
+    });
+    await readToEnd();
+
+    // The child named on the booking can be unticked but not removed.
+    expect(screen.queryByLabelText('Remove child')).toBeNull();
+
+    fireEvent.press(screen.getByText('+ Add a child'));
+    fireEvent.press(screen.getByText('+ Add a child'));
+    expect(screen.getAllByLabelText('Child first name')).toHaveLength(2);
+    expect(screen.getAllByLabelText('Remove child')).toHaveLength(2);
+
+    // Remove the first added row, keeping what was typed into the second.
+    fireEvent.changeText(screen.getAllByLabelText('Child first name')[1]!, 'Second');
+    fireEvent.press(screen.getAllByLabelText('Remove child')[0]!);
+    expect(screen.getAllByLabelText('Child first name')).toHaveLength(1);
+    expect(screen.getByLabelText('Child first name').props.value).toBe('Second');
+
+    // A row added after a removal doesn't clash with the one that is left.
+    fireEvent.press(screen.getByText('+ Add a child'));
+    fireEvent.changeText(screen.getAllByLabelText('Child first name')[1]!, 'Third');
+    expect(screen.getAllByLabelText('Child first name').map((i) => i.props.value)).toEqual([
+      'Second',
+      'Third',
+    ]);
+
+    fireEvent.press(screen.getAllByLabelText('Remove child')[0]!);
+    fireEvent.press(screen.getAllByLabelText('Remove child')[0]!);
+    expect(screen.queryByLabelText('Remove child')).toBeNull();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('lets a late arrival choose to sign as a parent/guardian and list their children', async () => {
     const { onSubmit } = renderFlow(lateGuestTask(1));
     await readToEnd();
@@ -151,19 +182,31 @@ describe('SignFlow: reading and signing', () => {
     expect(screen.getByText('Enter the first and last name of each child.')).toBeTruthy();
   });
 
-  it('lets someone who is not here yet skip and sign on arrival (not the member)', async () => {
-    const { onSkip } = renderFlow(guest);
-
+  it('has no way to skip someone: the only exits are back to the list or paper', async () => {
+    renderFlow(guest);
     expect(screen.getByText(/Hand the tablet to Sam Smith/)).toBeTruthy();
-    fireEvent.press(screen.getByText(/isn’t here yet/));
-    expect(onSkip).toHaveBeenCalled();
+    expect(screen.queryByText(/isn’t here yet/)).toBeNull();
+    expect(screen.getByText('Use the paper sign-in book instead')).toBeTruthy();
+
+    fireEvent.press(screen.getByText(/First visit, or signing for a child/));
+    await screen.findByTestId('waiver-scroll');
+    expect(screen.queryByText(/isn’t here yet/)).toBeNull();
   });
 
-  it('does not offer skipping for the member', async () => {
+  it('lets people go back to the list of everyone without signing', async () => {
+    const { onBack } = renderFlow(guest);
+    fireEvent.press(screen.getByText('‹ Back to everyone'));
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it('shows no back bar when there is no list to go back to (late arrivals)', async () => {
+    renderFlow(guest, { onBack: undefined });
+    expect(screen.queryByText('‹ Back to everyone')).toBeNull();
+  });
+
+  it('shows the member sign-in heading', async () => {
     renderFlow(member);
     await readToEnd();
-
-    expect(screen.queryByText(/isn’t here yet/)).toBeNull();
     expect(screen.getByText('Member sign-in')).toBeTruthy();
   });
 
@@ -258,7 +301,7 @@ describe('SignFlow: returning visitors', () => {
     expect(await screen.findByText(/more than 12 months old/)).toBeTruthy();
   });
 
-  it('asks guests who they are, matching on name plus contact, then welcomes them back', async () => {
+  it('asks guests who they are, matching on name plus email, then welcomes them back', async () => {
     const onLookup = jest.fn(async () => VALID);
     const { onReturning } = renderFlow(guest, { onLookup });
 
@@ -269,7 +312,13 @@ describe('SignFlow: returning visitors', () => {
     expect(screen.getByText('Please type your full name (first and last).')).toBeTruthy();
     fireEvent.changeText(screen.getByLabelText('Full name to look up'), 'Sam Smith');
     fireEvent.press(screen.getByText('Find my waiver'));
-    expect(screen.getByText(/email or phone number you signed with/)).toBeTruthy();
+    expect(screen.getByText('Please add the email you signed with.')).toBeTruthy();
+    expect(screen.queryByLabelText('Phone to look up')).toBeNull();
+    expect(onLookup).not.toHaveBeenCalled();
+
+    fireEvent.changeText(screen.getByLabelText('Email to look up'), 'not-an-email');
+    fireEvent.press(screen.getByText('Find my waiver'));
+    expect(screen.getByText('That email address doesn’t look right.')).toBeTruthy();
     expect(onLookup).not.toHaveBeenCalled();
 
     fireEvent.changeText(screen.getByLabelText('Email to look up'), 'sam@example.com');
@@ -420,6 +469,20 @@ describe('SignFlow: review fixes', () => {
     });
   });
 
+  it('keeps what a guest typed on the "signed before?" page when they pick "first visit"', async () => {
+    renderFlow(guest);
+    fireEvent.changeText(screen.getByLabelText('Full name to look up'), 'Sam Smith');
+    fireEvent.changeText(screen.getByLabelText('Email to look up'), 'sam@example.com');
+    fireEvent.press(screen.getByText(/First visit, or signing for a child/));
+
+    await screen.findByTestId('waiver-scroll');
+    fireEvent.scroll(screen.getByTestId('waiver-scroll'), SCROLL_TO_END);
+    fireEvent.press(screen.getByText('I’ve read it — continue'));
+
+    expect((await screen.findByLabelText('Full name')).props.value).toBe('Sam Smith');
+    expect(screen.getByLabelText('Email').props.value).toBe('sam@example.com');
+  });
+
   it('sends a returning adult back to the waiver if it expired while the welcome screen was open', async () => {
     const onReturning = jest.fn(() => null as string | null);
     renderFlow(member, {
@@ -442,7 +505,6 @@ describe('SignReview', () => {
   const base = {
     signatures: [],
     returning: [],
-    skipped: [],
     error: null,
     onSubmit: jest.fn(),
     onAddAnother: jest.fn(),

@@ -18,6 +18,7 @@ import {
   inputClass,
 } from '@/components/ui';
 import type { CapturedSignature, CoverageOutcome, ReturningCapture } from '@/hooks/useCheckIn';
+import { looksLikeEmail } from '@/lib/signers';
 import type { Minor, ReturningInputForm, SignInput, SignerRole, SigningTask } from '@/lib/signers';
 import { WAIVER_VALIDITY_MONTHS } from '@/lib/waiver';
 import type { HostAgreementDocument, WaiverDocument, WaiverSection } from '@/lib/waiver';
@@ -210,11 +211,12 @@ interface MinorDraft extends Minor {
    * one out, but editing the name would mark a different child as covered.
    */
   locked: boolean;
+  /** Added by the guardian on this screen (not from the booking), so it can be removed again. */
+  manual?: boolean;
 }
 
 interface SignTaskProps {
   task: SigningTask;
-  position: { index: number; total: number };
   /** Children not yet covered by a parent/guardian signature. */
   uncoveredMinors: Minor[];
   /** Name/contact the person already typed while we looked for their waiver. */
@@ -222,18 +224,15 @@ interface SignTaskProps {
   /** The member signs this on every stay, separately from the release. */
   hostAgreement: HostAgreementDocument | null;
   onSubmit: (input: SignInput) => string | null;
-  onSkip: () => void;
   onUsePaper: () => void;
 }
 
 function SignTask({
   task,
-  position,
   uncoveredMinors,
   initialIdentity,
   hostAgreement,
   onSubmit,
-  onSkip,
   onUsePaper,
 }: SignTaskProps) {
   const bottomInset = useSafeAreaInsets().bottom;
@@ -258,6 +257,9 @@ function SignTask({
 
   const isGuardian = role === 'parent_guardian';
 
+  // Counts up so a removed row's key is never reused by the next added one.
+  const manualCount = useRef(0);
+
   const updateMinor = (key: string, patch: Partial<MinorDraft>) =>
     setMinorDrafts((list) => list.map((m) => (m.key === key ? { ...m, ...patch } : m)));
 
@@ -265,13 +267,16 @@ function SignTask({
     setMinorDrafts((list) => [
       ...list,
       {
-        key: `child-manual-${list.length + 1}`,
+        key: `child-manual-${++manualCount.current}`,
         first_name: '',
         last_name: '',
         included: true,
         locked: false,
+        manual: true,
       },
     ]);
+
+  const removeMinor = (key: string) => setMinorDrafts((list) => list.filter((m) => m.key !== key));
 
   const handleSign = () => {
     const result = onSubmit({
@@ -312,10 +317,7 @@ function SignTask({
       keyboardShouldPersistTaps="handled">
       <Column>
         <Column>
-          <Text className="text-xs font-bold uppercase tracking-wider text-blue-600">
-            Person {position.index} of {position.total}
-          </Text>
-          <Text className="mt-1 text-2xl font-bold text-zinc-900">{heading}</Text>
+          <Text className="text-2xl font-bold text-zinc-900">{heading}</Text>
           {task.role === 'member' ? (
             <Text className="mt-1 text-base text-zinc-500">
               The member who made the booking signs for themselves.
@@ -398,6 +400,16 @@ function SignTask({
                       />
                     </>
                   )}
+                  {m.manual ? (
+                    <Pressable
+                      onPress={() => removeMinor(m.key)}
+                      accessibilityRole="button"
+                      accessibilityLabel="Remove child"
+                      hitSlop={10}
+                      className="rounded-full bg-red-50 px-3 py-2 active:bg-red-100">
+                      <Text className="text-sm font-bold text-red-600">Remove</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
               ))}
               <View className="mt-3 items-start">
@@ -510,17 +522,6 @@ function SignTask({
           </Text>
 
           <View className="mt-6 gap-2">
-            {task.canSkip ? (
-              <Button
-                variant="text"
-                onPress={onSkip}
-                label={
-                  isGuardian || task.role === 'parent_guardian'
-                    ? 'No parent/guardian here yet — they’ll sign when they arrive'
-                    : 'This person isn’t here yet — they’ll sign when they arrive'
-                }
-              />
-            ) : null}
             <Button
               variant="text"
               onPress={onUsePaper}
@@ -570,13 +571,11 @@ function Identify({
   task,
   onLookup,
   onFirstVisit,
-  onSkip,
   onUsePaper,
 }: {
   task: SigningTask;
   onLookup: (identity: Identity) => Promise<void>;
-  onFirstVisit: () => void;
-  onSkip: () => void;
+  onFirstVisit: (identity: Identity) => void;
   onUsePaper: () => void;
 }) {
   const bottomInset = useSafeAreaInsets().bottom;
@@ -592,8 +591,12 @@ function Identify({
       setError('Please type your full name (first and last).');
       return;
     }
-    if (!identity.email.trim() && !identity.phone.trim()) {
-      setError('Please add the email or phone number you signed with.');
+    if (!identity.email.trim()) {
+      setError('Please add the email you signed with.');
+      return;
+    }
+    if (!looksLikeEmail(identity.email)) {
+      setError('That email address doesn’t look right.');
       return;
     }
     setError(null);
@@ -611,7 +614,7 @@ function Identify({
       <Text className="mt-2 text-base text-zinc-500">
         {task.suggestedName ? `Hand the tablet to ${task.suggestedName}. ` : ''}
         If you signed the waiver within the last {WAIVER_VALIDITY_MONTHS} months you don’t need to
-        sign again. Enter the name and email or phone you used.
+        sign again. Enter the name and email you used.
       </Text>
 
       <TextInput
@@ -635,16 +638,6 @@ function Identify({
         accessibilityLabel="Email to look up"
         className={`${inputClass} mt-3`}
       />
-      <TextInput
-        value={identity.phone}
-        onChangeText={(t) => setIdentity((i) => ({ ...i, phone: t }))}
-        placeholder="Phone"
-        placeholderTextColor={PLACEHOLDER_COLOR}
-        keyboardType="phone-pad"
-        accessibilityLabel="Phone to look up"
-        className={`${inputClass} mt-3`}
-      />
-
       {error ? (
         <Text
           className="mt-4 text-center text-base font-medium text-red-600"
@@ -666,18 +659,11 @@ function Identify({
           variant="outlined"
           size="lg"
           fullWidth
-          onPress={onFirstVisit}
+          onPress={() => onFirstVisit(identity)}
         />
       </View>
 
       <View className="mt-6 gap-2">
-        {task.canSkip ? (
-          <Button
-            variant="text"
-            onPress={onSkip}
-            label="This person isn’t here yet — they’ll sign when they arrive"
-          />
-        ) : null}
         <Button variant="text" onPress={onUsePaper} label="Use the paper sign-in book instead" />
       </View>
     </ScrollView>
@@ -782,7 +768,6 @@ function Welcome({
 interface SignFlowProps {
   waiver: WaiverDocument;
   task: SigningTask;
-  position: { index: number; total: number };
   uncoveredMinors: Minor[];
   hostAgreement: HostAgreementDocument | null;
   /** Current seasonal notice (e.g. fire ban) shown on the welcome-back screen. */
@@ -793,8 +778,9 @@ interface SignFlowProps {
     outcome: Extract<CoverageOutcome, { status: 'valid' }>
   ) => string | null;
   onSubmit: (input: SignInput) => string | null;
-  onSkip: () => void;
   onUsePaper: () => void;
+  /** Return to the list of everyone without signing (check-ins only). */
+  onBack?: (() => void) | undefined;
 }
 
 type Phase = 'check' | 'identify' | 'welcome' | 'read' | 'sign';
@@ -804,7 +790,7 @@ type Phase = 'check' | 'identify' | 'welcome' | 'read' | 'sign';
  * within 12 months) get a single-tap "Welcome back". Everyone else, including
  * children's guardians, reads the full document and signs.
  */
-export function SignFlow({
+function SignFlowBody({
   waiver,
   task,
   seasonalNotice = null,
@@ -889,11 +875,12 @@ export function SignFlow({
           const result = await onLookup(task, id);
           if (seq === lookupSeq.current) applyOutcome(id, result);
         }}
-        onFirstVisit={() => {
+        onFirstVisit={(typed) => {
           lookupSeq.current += 1;
+          // Keep whatever they already typed so the sign page doesn't ask again.
+          setIdentity(typed);
           setPhase('read');
         }}
-        onSkip={rest.onSkip}
         onUsePaper={rest.onUsePaper}
       />
     );
@@ -935,12 +922,25 @@ export function SignFlow({
   return <SignTask key={task.key} task={task} initialIdentity={identity} {...rest} />;
 }
 
+/** One person at a time, with a way back to the list of everyone. */
+export function SignFlow({ onBack, ...props }: SignFlowProps) {
+  return (
+    <View className="flex-1">
+      {onBack ? (
+        <View className="items-start px-4 pt-1">
+          <Button label="‹ Back to everyone" variant="text" onPress={onBack} />
+        </View>
+      ) : null}
+      <SignFlowBody {...props} />
+    </View>
+  );
+}
+
 // ─── Review before submitting ────────────────────────────────────────────────
 
 interface ReviewProps {
   signatures: readonly CapturedSignature[];
   returning: readonly ReturningCapture[];
-  skipped: readonly string[];
   mode: 'check_in' | 'late_guest';
   isSubmitting: boolean;
   error: string | null;
@@ -951,7 +951,6 @@ interface ReviewProps {
 export function SignReview({
   signatures,
   returning,
-  skipped,
   mode,
   isSubmitting,
   error,
@@ -1004,12 +1003,6 @@ export function SignReview({
               </View>
             ))}
           </Card>
-
-          {skipped.length > 0 ? (
-            <Text className="mt-4 text-sm text-zinc-500">
-              {skipped.length} {skipped.length === 1 ? 'person has' : 'people have'} not signed yet.
-            </Text>
-          ) : null}
 
           {mode === 'late_guest' ? (
             <View className="mt-6 items-start">

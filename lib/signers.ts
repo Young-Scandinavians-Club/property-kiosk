@@ -15,8 +15,6 @@ export interface SigningTask {
   role: SignerRole;
   /** Shown as a hint only; the signer always types their own full name. */
   suggestedName: string;
-  /** The member can never be skipped; everyone else may sign on arrival. */
-  canSkip: boolean;
   /** Late arrivals pick their own capacity (adult guest vs parent/guardian). */
   allowRoleChoice?: boolean;
 }
@@ -55,7 +53,6 @@ export function buildAdultTasks(booking: Booking): SigningTask[] {
       key: 'member',
       role: 'member',
       suggestedName: memberName(booking),
-      canSkip: false,
     },
   ];
 
@@ -65,12 +62,11 @@ export function buildAdultTasks(booking: Booking): SigningTask[] {
       key: `adult-${g.id}`,
       role: 'adult_guest',
       suggestedName: fullName(g.first_name, g.last_name),
-      canSkip: true,
     });
   });
 
   for (let i = 1 + otherAdults.length; i < (booking.guests_count ?? 1); i++) {
-    tasks.push({ key: `adult-extra-${i}`, role: 'adult_guest', suggestedName: '', canSkip: true });
+    tasks.push({ key: `adult-extra-${i}`, role: 'adult_guest', suggestedName: '' });
   }
 
   return tasks;
@@ -81,7 +77,6 @@ export function guardianTask(index: number): SigningTask {
     key: `guardian-${index}`,
     role: 'parent_guardian',
     suggestedName: '',
-    canSkip: true,
   };
 }
 
@@ -91,7 +86,6 @@ export function lateGuestTask(index: number): SigningTask {
     key: `late-${index}`,
     role: 'adult_guest',
     suggestedName: '',
-    canSkip: false,
     allowRoleChoice: true,
   };
 }

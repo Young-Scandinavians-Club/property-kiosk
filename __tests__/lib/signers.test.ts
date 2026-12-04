@@ -46,12 +46,11 @@ const input = (o: Partial<SignInput> = {}): SignInput => ({
 });
 
 describe('buildAdultTasks', () => {
-  it('member only for a one-adult booking, and the member can never skip', () => {
+  it('member only for a one-adult booking', () => {
     const tasks = buildAdultTasks(base);
     expect(tasks).toHaveLength(1);
     expect(tasks[0]).toMatchObject({
       role: 'member',
-      canSkip: false,
       suggestedName: 'Jane Member',
     });
   });
@@ -70,7 +69,6 @@ describe('buildAdultTasks', () => {
       ['adult_guest', 'Sam G'],
       ['adult_guest', ''],
     ]);
-    expect(tasks.slice(1).every((t) => t.canSkip)).toBe(true);
   });
 
   it('does not treat children as adults', () => {
@@ -183,11 +181,10 @@ describe('host agreement and returning adults', () => {
 });
 
 describe('lateGuestTask', () => {
-  it('lets the person choose adult guest vs parent/guardian and cannot be skipped', () => {
+  it('lets the person choose adult guest vs parent/guardian', () => {
     expect(lateGuestTask(2)).toMatchObject({
       key: 'late-2',
       allowRoleChoice: true,
-      canSkip: false,
     });
   });
 });
