@@ -30,6 +30,15 @@ type Props = NativeStackScreenProps<RootStackParamList, 'EventQR'>;
 const WIDE_BREAKPOINT = 900;
 const PRIMARY = '#1381fd';
 
+const QR_MAX_SIZE = 440;
+const QR_MIN_SIZE = 160;
+/** Card padding (24 × 2) plus border (2 × 2) around the code. */
+const QR_CARD_CHROME = 52;
+const QR_PANE_PADDING_X = 32;
+const QR_PANE_BORDER = 1;
+/** Vertical space the wide QR pane needs besides the code (heading, card chrome, labels, padding). */
+const WIDE_QR_VERTICAL_RESERVE = 280;
+
 function formatEventDate(startDate: string | null): string {
   if (!startDate) return '';
   const date = new Date(startDate);
@@ -89,9 +98,17 @@ export function EventQRScreen() {
 
   // Size the code to the space available so it is fully visible without
   // scrolling: as large as the pane allows, capped so it stays crisp to scan.
+  // The wide QR pane is 2/5 of the row (flex 2 beside flex 3), minus its own
+  // horizontal padding and left border; the card adds padding + border on top
+  // of the code itself.
+  const qrPaneInnerWidth = width * (2 / 5) - QR_PANE_PADDING_X * 2 - QR_PANE_BORDER;
   const qrSize = isWide
-    ? Math.max(220, Math.min(height - insets.top - insets.bottom - 280, 440))
-    : Math.max(220, Math.min(width - 48 - 56, 340));
+    ? Math.min(
+        QR_MAX_SIZE,
+        qrPaneInnerWidth - QR_CARD_CHROME,
+        Math.max(QR_MIN_SIZE, height - insets.top - insets.bottom - WIDE_QR_VERTICAL_RESERVE)
+      )
+    : Math.max(QR_MIN_SIZE, Math.min(width - 48 - QR_CARD_CHROME, 340));
 
   const hero = (
     <View style={[styles.hero, isWide ? styles.heroWide : { height: Math.min(width * 0.5, 280) }]}>
@@ -188,13 +205,16 @@ export function EventQRScreen() {
           </View>
 
           {/* Right: QR always in view, centred in the full height */}
-          <View
-            style={[
-              styles.wideQrPane,
+          {/* (Scrollable so very short windows never clip the card or URL.) */}
+          <ScrollView
+            style={styles.wideQrPane}
+            contentContainerStyle={[
+              styles.wideQrContent,
               { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
-            ]}>
+            ]}
+            showsVerticalScrollIndicator={false}>
             {qr}
-          </View>
+          </ScrollView>
         </View>
         {backButton}
       </SafeAreaView>
@@ -223,12 +243,15 @@ const styles = StyleSheet.create({
   widePane: { flex: 3, backgroundColor: 'white' },
   wideQrPane: {
     flex: 2,
+    backgroundColor: '#eff6ff',
+    borderLeftWidth: QR_PANE_BORDER,
+    borderLeftColor: '#dbeafe',
+  },
+  wideQrContent: {
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 32,
-    backgroundColor: '#eff6ff',
-    borderLeftWidth: 1,
-    borderLeftColor: '#dbeafe',
+    paddingHorizontal: QR_PANE_PADDING_X,
   },
   hero: { backgroundColor: '#27272a' },
   heroWide: { height: 320 },
