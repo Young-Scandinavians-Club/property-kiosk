@@ -1,8 +1,10 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -308,6 +310,16 @@ export function CheckInScreen() {
   });
   const rulesReady = !!info;
 
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
   // Scroll content on steps without an action bar still has to clear the
   // Android navigation bar (the app draws edge-to-edge).
   const scrollPadding = {
@@ -322,51 +334,68 @@ export function CheckInScreen() {
         <CheckInStepper currentStep={state.step} />
 
         {state.step === 'search' && (
-          <Animated.View
-            entering={FadeIn.duration(300)}
-            className="flex-1 items-center justify-center px-6 pb-16">
-            <Animated.View
-              entering={ZoomIn.springify().damping(14)}
-              className="mb-6 h-28 w-28 items-center justify-center rounded-full bg-blue-100">
-              <MagnifyingGlassIcon color="#0c69e9" size={56} />
-            </Animated.View>
-            <Text className="mb-2 text-center text-3xl font-bold text-zinc-900">
-              Find your reservation
-            </Text>
-            <Text className="mb-8 max-w-md text-center text-lg text-zinc-600">
-              Enter the last name on your booking to pull up your reservation.
-            </Text>
-            <Card className="w-full max-w-md p-6">
-              <TextInput
-                value={state.lastName}
-                onChangeText={(t) => {
-                  actions.setLastName(t);
-                  actions.setSearchError(null);
-                }}
-                placeholder="e.g. Smith"
-                placeholderTextColor={PLACEHOLDER_COLOR}
-                autoCapitalize="words"
-                autoCorrect={false}
-                editable={!state.isSearching}
-                onSubmitEditing={actions.handleSearch}
-                returnKeyType="search"
-                className={`${inputClass} text-xl`}
-                accessibilityLabel="Last name"
-              />
-              {state.searchError ? (
-                <Text className="mt-3 text-sm font-medium text-red-600">{state.searchError}</Text>
-              ) : null}
-              <View className="mt-5">
-                <Button
-                  label="Search Reservation"
-                  size="lg"
-                  fullWidth
-                  loading={state.isSearching}
-                  onPress={actions.handleSearch}
-                  icon={<MagnifyingGlassIcon color="white" size={22} />}
+          <Animated.View entering={FadeIn.duration(300)} className="flex-1">
+            {/* Scrollable and centered; the hero icon hides while the keyboard is up so
+                the field and button stay on screen instead of overlapping the stepper. */}
+            <ScrollView
+              className="flex-1"
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{
+                flexGrow: 1,
+                alignItems: 'center',
+                justifyContent: keyboardVisible ? 'flex-start' : 'center',
+                paddingHorizontal: 24,
+                paddingTop: keyboardVisible ? 8 : 0,
+                paddingBottom: keyboardVisible ? 16 : 64 + insets.bottom,
+              }}>
+              {keyboardVisible ? null : (
+                <>
+                  <Animated.View
+                    entering={ZoomIn.springify().damping(20)}
+                    className="mb-6 h-28 w-28 items-center justify-center rounded-full bg-blue-100">
+                    <MagnifyingGlassIcon color="#0c69e9" size={56} />
+                  </Animated.View>
+                  <Text className="mb-2 text-center text-3xl font-bold text-zinc-900">
+                    Find your reservation
+                  </Text>
+                  <Text className="mb-6 max-w-md text-center text-lg text-zinc-600">
+                    Enter the last name on your booking to pull up your reservation.
+                  </Text>
+                </>
+              )}
+              <Card className="w-full max-w-md p-6">
+                <TextInput
+                  value={state.lastName}
+                  onChangeText={(t) => {
+                    actions.setLastName(t);
+                    actions.setSearchError(null);
+                  }}
+                  placeholder="e.g. Smith"
+                  placeholderTextColor={PLACEHOLDER_COLOR}
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                  editable={!state.isSearching}
+                  onSubmitEditing={actions.handleSearch}
+                  returnKeyType="search"
+                  className={`${inputClass} text-xl`}
+                  accessibilityLabel="Last name"
                 />
-              </View>
-            </Card>
+                {state.searchError ? (
+                  <Text className="mt-3 text-sm font-medium text-red-600">{state.searchError}</Text>
+                ) : null}
+                <View className="mt-5">
+                  <Button
+                    label="Search Reservation"
+                    size="lg"
+                    fullWidth
+                    loading={state.isSearching}
+                    onPress={actions.handleSearch}
+                    icon={<MagnifyingGlassIcon color="white" size={22} />}
+                  />
+                </View>
+              </Card>
+            </ScrollView>
           </Animated.View>
         )}
 
