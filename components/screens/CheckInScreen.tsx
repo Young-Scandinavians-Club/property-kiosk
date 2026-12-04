@@ -135,7 +135,7 @@ function CheckInStepper({ currentStep }: { currentStep: Step }) {
                 <Animated.View
                   // Re-keyed on status so a node pops when it becomes current / done.
                   key={`${id}-${isCompleted ? 'done' : isCurrent ? 'current' : 'todo'}`}
-                  entering={ZoomIn.springify().damping(14)}
+                  entering={ZoomIn.springify().damping(20)}
                   className={`h-10 w-10 items-center justify-center rounded-full ${
                     isCompleted
                       ? 'bg-blue-600'
@@ -697,11 +697,11 @@ export function CheckInScreen() {
             className="flex-1 items-center justify-center px-6"
             style={{ paddingBottom: insets.bottom }}>
             <Animated.View
-              entering={FadeInDown.duration(500).springify()}
+              entering={FadeInDown.duration(500).springify().damping(20)}
               className="w-full max-w-md">
               <Card className="items-center p-8">
                 <Animated.View
-                  entering={ZoomIn.delay(150).springify().damping(10)}
+                  entering={ZoomIn.delay(150).springify().damping(16)}
                   className="mb-6 h-24 w-24 items-center justify-center rounded-full bg-green-100">
                   <CheckCircleSolidIcon color="#16a34a" size={56} />
                 </Animated.View>
