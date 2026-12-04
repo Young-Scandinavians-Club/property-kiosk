@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -21,6 +22,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { getSelectedProperty } from '@/api';
 import type { Event } from '@/api';
+import { AdminPanel } from '@/components/AdminPanel';
 import { useNavigation } from '@/components/navigation/types';
 import { CONTENT_MAX_WIDTH, cardShadow } from '@/components/ui';
 import { buildCoverUrl, formatEventDate, formatEventTime } from '@/lib/eventDisplay';
@@ -277,6 +279,20 @@ export function LandingScreen() {
   } = useUpcomingEvents();
   const queue = useQueueCounts();
 
+  // Hidden admin entry: tap the logo 7 times within a few seconds.
+  const [adminOpen, setAdminOpen] = useState(false);
+  const logoTaps = useRef({ count: 0, last: 0 });
+  const onLogoPress = () => {
+    const now = Date.now();
+    const taps = logoTaps.current;
+    taps.count = now - taps.last > 2000 ? 1 : taps.count + 1;
+    taps.last = now;
+    if (taps.count >= 7) {
+      taps.count = 0;
+      setAdminOpen(true);
+    }
+  };
+
   return (
     <SafeAreaView className="flex-1 bg-zinc-50" edges={['top']}>
       {/* Soft decorative blobs behind the hero */}
@@ -295,12 +311,14 @@ export function LandingScreen() {
           <Animated.View
             entering={FadeInDown.duration(450).springify()}
             className="mb-10 items-center">
-            <Image
-              source={require('@/assets/ysc_logo.png')}
-              accessibilityLabel="Young Scandinavians Club logo"
-              resizeMode="contain"
-              style={{ width: 144, height: 144 }}
-            />
+            <Pressable onPress={onLogoPress} accessible={false}>
+              <Image
+                source={require('@/assets/ysc_logo.png')}
+                accessibilityLabel="Young Scandinavians Club logo"
+                resizeMode="contain"
+                style={{ width: 144, height: 144 }}
+              />
+            </Pressable>
             <View className="mt-5 items-center">
               <Text className="text-sm font-bold uppercase tracking-widest text-blue-700">
                 Welcome to
@@ -366,6 +384,7 @@ export function LandingScreen() {
           />
         </View>
       </ScrollView>
+      {adminOpen ? <AdminPanel onClose={() => setAdminOpen(false)} /> : null}
     </SafeAreaView>
   );
 }
