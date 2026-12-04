@@ -17,7 +17,7 @@ import {
   InformationCircleIcon,
   TicketIcon,
 } from 'react-native-heroicons/outline';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getSelectedProperty } from '@/api';
@@ -27,6 +27,7 @@ import { ChristmasDecor } from '@/components/ChristmasDecor';
 import { useNavigation } from '@/components/navigation/types';
 import { CONTENT_MAX_WIDTH, cardShadow } from '@/components/ui';
 import { buildCoverUrl, formatEventDate, formatEventTime } from '@/lib/eventDisplay';
+import { DURATION, enterRise } from '@/lib/motion';
 import { useChristmasSeason } from '@/lib/season';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
 import { useQueueCounts } from '@/lib/useQueueCounts';
@@ -330,9 +331,7 @@ export function LandingScreen() {
         }}
         showsVerticalScrollIndicator={false}>
         <View className="w-full self-center" style={{ maxWidth: CONTENT_MAX_WIDTH }}>
-          <Animated.View
-            entering={FadeInDown.duration(450).springify()}
-            className="mb-10 items-center">
+          <Animated.View entering={enterRise(0, DURATION.slow)} className="mb-10 items-center">
             <Pressable onPress={onLogoPress} accessible={false}>
               <Image
                 source={require('@/assets/ysc_logo.png')}
@@ -373,7 +372,7 @@ export function LandingScreen() {
             </View>
           ) : null}
 
-          <Animated.View entering={FadeInDown.delay(100).duration(400)} className="mb-8 w-full">
+          <Animated.View entering={enterRise(100)} className="mb-8 w-full">
             <PrimaryActionButton
               label="Check in to cabin"
               description="Sign in and register your vehicles"
@@ -383,7 +382,7 @@ export function LandingScreen() {
             />
           </Animated.View>
 
-          <Animated.View entering={FadeInDown.delay(200).duration(400)} className="mb-10 w-full">
+          <Animated.View entering={enterRise(200)} className="mb-10 w-full">
             <Text className="mb-3 ml-2 text-xs font-bold uppercase tracking-wider text-zinc-500">
               More options
             </Text>

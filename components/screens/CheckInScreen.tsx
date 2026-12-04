@@ -15,7 +15,15 @@ import {
 import { ChevronRightIcon, MagnifyingGlassIcon } from 'react-native-heroicons/outline';
 import { CheckCircleIcon as CheckCircleSolidIcon } from 'react-native-heroicons/solid';
 import Markdown from 'react-native-markdown-display';
-import Animated, { FadeIn, FadeInDown, FadeInRight, ZoomIn } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  interpolate,
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getSelectedProperty } from '@/api';
@@ -25,6 +33,7 @@ import type { RootStackParamList } from '@/components/navigation/types';
 import { PartyRoster } from '@/components/PartyRoster';
 import { KioskScreen } from '@/components/screens/KioskScreen';
 import { SignFlow } from '@/components/SignFlow';
+import { SuccessMark } from '@/components/SuccessMark';
 import {
   ActionBar,
   Button,
@@ -38,6 +47,15 @@ import { VehicleIcon } from '@/components/VehicleIcon';
 import { useCheckIn } from '@/hooks/useCheckIn';
 import type { Step, VehicleForm } from '@/hooks/useCheckIn';
 import { parseDateOnly } from '@/lib/dateOnly';
+import {
+  DURATION,
+  EASE_OUT,
+  enterBack,
+  enterFade,
+  enterForward,
+  enterRise,
+  stagger,
+} from '@/lib/motion';
 import type { SavedVehicle } from '@/lib/savedVehicles';
 import { usePropertyInfo } from '@/lib/usePropertyInfo';
 import { getVehicleColorHex } from '@/lib/vehicleColors';
@@ -88,6 +106,101 @@ const CRUMB_FOR_STEP: Record<Step, Step> = {
   success: 'success',
 };
 
+/** Node states, in order of progress. Animated as a continuous 0 → 1 → 2 value. */
+const NODE_TODO = 0;
+const NODE_CURRENT = 1;
+const NODE_DONE = 2;
+
+const TRACK_HALF_MS = 150;
+
+/**
+ * One half of the line between two nodes. Fills left-to-right as the user
+ * advances (and empties again going back), so progress reads as travel.
+ * `second` halves wait for the first so the fill appears to flow node to node.
+ */
+function StepperTrack({
+  filled,
+  second,
+  hidden,
+}: {
+  filled: boolean;
+  second: boolean;
+  hidden: boolean;
+}) {
+  const fill = useSharedValue(filled ? 1 : 0);
+
+  useEffect(() => {
+    // Forward: first half then second. Backward: reverse order.
+    const wait = filled === second ? TRACK_HALF_MS : 0;
+    fill.value = withDelay(
+      wait,
+      withTiming(filled ? 1 : 0, { duration: TRACK_HALF_MS, easing: Easing.linear })
+    );
+  }, [filled, second, fill]);
+
+  const fillStyle = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }));
+
+  return (
+    <View
+      className={`h-1 flex-1 overflow-hidden rounded-full bg-zinc-200 ${hidden ? 'opacity-0' : ''}`}>
+      <Animated.View className="h-full rounded-full bg-blue-600" style={fillStyle} />
+    </View>
+  );
+}
+
+/** A numbered node that eases between to-do, current (ringed) and done (filled + check). */
+function StepperNode({ status, number }: { status: number; number: number }) {
+  const progress = useSharedValue(status);
+
+  useEffect(() => {
+    // A node becoming current waits for the line to reach it; every other
+    // change (done, back to to-do, back to current) starts straight away.
+    const arriving = status === NODE_CURRENT && progress.value < NODE_CURRENT;
+    progress.value = withDelay(
+      arriving ? TRACK_HALF_MS * 2 : 0,
+      withTiming(status, { duration: DURATION.fast + 60, easing: EASE_OUT })
+    );
+  }, [status, progress]);
+
+  const boxStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      progress.value,
+      [NODE_TODO, NODE_CURRENT, NODE_DONE],
+      ['#e4e4e7', '#ffffff', '#2563eb']
+    ),
+    borderColor: interpolateColor(
+      progress.value,
+      [NODE_TODO, NODE_CURRENT, NODE_DONE],
+      ['#e4e4e7', '#2563eb', '#2563eb']
+    ),
+  }));
+
+  const numberStyle = useAnimatedStyle(() => ({
+    color: interpolateColor(progress.value, [NODE_TODO, NODE_CURRENT], ['#71717a', '#1d4ed8']),
+    opacity: interpolate(progress.value, [NODE_CURRENT, NODE_CURRENT + 0.5], [1, 0], 'clamp'),
+  }));
+
+  const checkStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.value, [NODE_CURRENT + 0.4, NODE_DONE], [0, 1], 'clamp'),
+    transform: [
+      { scale: interpolate(progress.value, [NODE_CURRENT + 0.4, NODE_DONE], [0.8, 1], 'clamp') },
+    ],
+  }));
+
+  return (
+    <Animated.View
+      className="h-10 w-10 items-center justify-center rounded-full border-4"
+      style={[boxStyle, status === NODE_CURRENT ? cardShadow : undefined]}>
+      <Animated.Text className="absolute text-sm font-bold" style={numberStyle}>
+        {number}
+      </Animated.Text>
+      <Animated.View className="absolute" style={checkStyle}>
+        <CheckCircleSolidIcon color="white" size={22} />
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
 /** Connected step indicator: filled nodes for done steps, a ringed node for the current one. */
 function CheckInStepper({ currentStep }: { currentStep: Step }) {
   const currentIndex = CHECK_IN_STEPS.findIndex((s) => s.id === CRUMB_FOR_STEP[currentStep]);
@@ -97,42 +210,14 @@ function CheckInStepper({ currentStep }: { currentStep: Step }) {
     <Column className="px-6 pb-5 pt-1">
       <View className="flex-row">
         {CHECK_IN_STEPS.map(({ id, label }, i) => {
-          const isCompleted = i < currentIndex;
           const isCurrent = i === currentIndex;
+          const status = i < currentIndex ? NODE_DONE : isCurrent ? NODE_CURRENT : NODE_TODO;
           return (
             <View key={id} className="flex-1 items-center">
               <View className="w-full flex-row items-center">
-                <View
-                  className={`h-1 flex-1 rounded-full ${
-                    i === 0 ? 'opacity-0' : i <= currentIndex ? 'bg-blue-600' : 'bg-zinc-200'
-                  }`}
-                />
-                <Animated.View
-                  // Re-keyed on status so a node pops when it becomes current / done.
-                  key={`${id}-${isCompleted ? 'done' : isCurrent ? 'current' : 'todo'}`}
-                  entering={ZoomIn.springify().damping(20)}
-                  className={`h-10 w-10 items-center justify-center rounded-full ${
-                    isCompleted
-                      ? 'bg-blue-600'
-                      : isCurrent
-                        ? 'border-4 border-blue-600 bg-white'
-                        : 'bg-zinc-200'
-                  }`}
-                  style={isCurrent ? cardShadow : undefined}>
-                  {isCompleted ? (
-                    <CheckCircleSolidIcon color="white" size={22} />
-                  ) : (
-                    <Text
-                      className={`text-sm font-bold ${isCurrent ? 'text-blue-700' : 'text-zinc-500'}`}>
-                      {i + 1}
-                    </Text>
-                  )}
-                </Animated.View>
-                <View
-                  className={`h-1 flex-1 rounded-full ${
-                    i === lastIndex ? 'opacity-0' : i < currentIndex ? 'bg-blue-600' : 'bg-zinc-200'
-                  }`}
-                />
+                <StepperTrack filled={i <= currentIndex} second hidden={i === 0} />
+                <StepperNode status={status} number={i + 1} />
+                <StepperTrack filled={i < currentIndex} second={false} hidden={i === lastIndex} />
               </View>
               <Text
                 className={`mt-2 text-sm ${
@@ -323,6 +408,34 @@ function SavedVehicleCard({ vehicle, selected, onToggle }: SavedVehicleCardProps
   );
 }
 
+/** Position of each step in the flow, used to tell "forward" from "back". */
+const STEP_ORDER: Record<Step, number> = {
+  search: 0,
+  results: 1,
+  consent: 2,
+  paper: 3,
+  vehicles: 4,
+  sign: 5,
+  success: 6,
+};
+
+/**
+ * Entering animation for the current step: content drifts in from the right
+ * when moving forward and from the left when going back, so navigation has a
+ * clear sense of direction. The first screen just fades in.
+ */
+function useStepEntering(step: Step) {
+  const [nav, setNav] = useState<{ step: Step; dir: 'initial' | 'forward' | 'back' }>({
+    step,
+    dir: 'initial',
+  });
+  if (nav.step !== step) {
+    // Derived during render so the incoming step mounts with the right direction.
+    setNav({ step, dir: STEP_ORDER[step] >= STEP_ORDER[nav.step] ? 'forward' : 'back' });
+  }
+  return nav.dir === 'initial' ? enterFade : nav.dir === 'forward' ? enterForward : enterBack;
+}
+
 export function CheckInScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
@@ -333,6 +446,7 @@ export function CheckInScreen() {
     getHostAgreement: () => buildHostAgreement(info?.name),
   });
   const rulesReady = !!info;
+  const stepEntering = useStepEntering(state.step);
 
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   useEffect(() => {
@@ -358,7 +472,7 @@ export function CheckInScreen() {
         <CheckInStepper currentStep={state.step} />
 
         {state.step === 'search' && (
-          <Animated.View entering={FadeIn.duration(300)} className="flex-1">
+          <Animated.View entering={stepEntering} className="flex-1">
             {/* Scrollable and centered; the hero icon hides while the keyboard is up so
                 the field and button stay on screen instead of overlapping the stepper. */}
             <ScrollView
@@ -375,11 +489,9 @@ export function CheckInScreen() {
               }}>
               {keyboardVisible ? null : (
                 <>
-                  <Animated.View
-                    entering={ZoomIn.springify().damping(20)}
-                    className="mb-6 h-28 w-28 items-center justify-center rounded-full bg-blue-100">
+                  <View className="mb-6 h-28 w-28 items-center justify-center rounded-full bg-blue-100">
                     <MagnifyingGlassIcon color="#0c69e9" size={56} />
-                  </Animated.View>
+                  </View>
                   <Text className="mb-2 text-center text-3xl font-bold text-zinc-900">
                     Find your reservation
                   </Text>
@@ -424,7 +536,7 @@ export function CheckInScreen() {
         )}
 
         {state.step === 'results' && (
-          <Animated.View entering={FadeInRight.duration(300)} className="flex-1">
+          <Animated.View entering={stepEntering} className="flex-1">
             <ScrollView
               className="flex-1"
               contentContainerStyle={scrollPadding}
@@ -433,7 +545,7 @@ export function CheckInScreen() {
                 <Text className="mb-5 text-2xl font-bold text-zinc-900">Select your stay:</Text>
                 <View className="gap-4">
                   {state.bookings.map((b, i) => (
-                    <Animated.View key={b.id} entering={FadeInDown.delay(i * 70).duration(300)}>
+                    <Animated.View key={b.id} entering={enterRise(stagger(i))}>
                       <Card className="overflow-hidden">
                         <Pressable
                           onPress={() => actions.handleSelectBooking(b)}
@@ -481,7 +593,7 @@ export function CheckInScreen() {
         )}
 
         {state.step === 'consent' && state.selectedBooking && (
-          <Animated.View entering={FadeInRight.duration(300)} className="flex-1">
+          <Animated.View entering={stepEntering} className="flex-1">
             <ScrollView
               className="flex-1"
               contentContainerStyle={{ ...scrollPadding, paddingBottom: 32 }}
@@ -564,7 +676,7 @@ export function CheckInScreen() {
 
         {state.step === 'paper' && (
           <Animated.View
-            entering={FadeIn.duration(300)}
+            entering={stepEntering}
             className="flex-1 items-center justify-center px-6"
             style={{ paddingBottom: insets.bottom }}>
             <Card className="w-full max-w-md items-center p-8">
@@ -596,7 +708,7 @@ export function CheckInScreen() {
         )}
 
         {state.step === 'sign' && state.waiver && (
-          <Animated.View entering={FadeInRight.duration(300)} className="flex-1">
+          <Animated.View entering={stepEntering} className="flex-1">
             {state.currentTask ? (
               <SignFlow
                 key={state.currentTask.key}
@@ -629,7 +741,7 @@ export function CheckInScreen() {
         )}
 
         {state.step === 'vehicles' && state.selectedBooking && (
-          <Animated.View entering={FadeInRight.duration(300)} className="flex-1">
+          <Animated.View entering={stepEntering} className="flex-1">
             <ScrollView
               className="flex-1"
               contentContainerStyle={{ ...scrollPadding, paddingBottom: 32 }}
@@ -699,26 +811,24 @@ export function CheckInScreen() {
 
         {state.step === 'success' && (
           <Animated.View
-            entering={FadeIn.duration(400)}
+            entering={enterFade}
             className="flex-1 items-center justify-center px-6"
             style={{ paddingBottom: insets.bottom }}>
-            <Animated.View
-              entering={FadeInDown.duration(500).springify().damping(20)}
-              className="w-full max-w-md">
+            <Animated.View entering={enterRise(0, DURATION.slow)} className="w-full max-w-md">
               <Card className="items-center p-8">
-                <Animated.View
-                  entering={ZoomIn.delay(150).springify().damping(16)}
-                  className="mb-6 h-24 w-24 items-center justify-center rounded-full bg-green-100">
-                  <CheckCircleSolidIcon color="#16a34a" size={56} />
-                </Animated.View>
-                <Text className="text-center text-3xl font-bold text-zinc-900">
+                <SuccessMark />
+                <Animated.Text
+                  entering={enterRise(380)}
+                  className="text-center text-3xl font-bold text-zinc-900">
                   {"You're all set!"}
-                </Text>
-                <Text className="mt-3 text-center text-lg text-zinc-500">
+                </Animated.Text>
+                <Animated.Text
+                  entering={enterRise(460)}
+                  className="mt-3 text-center text-lg text-zinc-500">
                   {state.mode === 'late_guest'
                     ? 'Your sign-in has been added to the stay.'
                     : "Enjoy your stay. Don't forget to review the property rules if this is your first time here."}
-                </Text>
+                </Animated.Text>
                 {state.queuedOffline ? (
                   <Text className="mt-4 rounded-2xl bg-amber-50 p-3 text-center text-sm text-amber-900">
                     We’re offline right now. Your signed sign-in is saved on this tablet and will
@@ -732,7 +842,7 @@ export function CheckInScreen() {
                   </Text>
                 ) : null}
 
-                <View className="mt-10 w-full gap-3">
+                <Animated.View entering={enterRise(560)} className="mt-10 w-full gap-3">
                   <Button
                     label="Return to Home"
                     size="lg"
@@ -746,7 +856,7 @@ export function CheckInScreen() {
                     fullWidth
                     onPress={actions.handleStartOver}
                   />
-                </View>
+                </Animated.View>
               </Card>
             </Animated.View>
           </Animated.View>
