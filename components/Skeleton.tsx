@@ -44,7 +44,7 @@ export function Skeleton({ width = '100%', height = 16, borderRadius = 6 }: Skel
         width,
         height,
         borderRadius,
-        backgroundColor: '#e5e7eb',
+        backgroundColor: '#e4e4e7',
         opacity,
       }}
     />

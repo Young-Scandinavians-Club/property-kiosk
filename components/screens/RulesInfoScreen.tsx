@@ -66,7 +66,7 @@ function TabContent({ tab }: { tab: PropertyInfoTab }) {
   return (
     <View className="gap-6 pb-8">
       {tab.sections.map((section, idx) => (
-        <View key={idx} className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
+        <View key={idx} className="rounded-xl border border-zinc-100 bg-white p-6">
           <SectionContent section={section} />
         </View>
       ))}
@@ -103,7 +103,7 @@ function EmptyTabsContent({ info }: { info: PropertyInfo }) {
   if (sections.length === 0) {
     return (
       <View className="flex-1 items-center justify-center pt-20">
-        <Text className="text-lg font-medium text-zinc-400">
+        <Text className="text-lg font-medium text-zinc-500">
           No property information available.
         </Text>
       </View>
@@ -113,7 +113,7 @@ function EmptyTabsContent({ info }: { info: PropertyInfo }) {
   return (
     <View className="gap-6 pb-8">
       {sections.map((section, idx) => (
-        <View key={idx} className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
+        <View key={idx} className="rounded-xl border border-zinc-100 bg-white p-6">
           <SectionContent section={section} />
         </View>
       ))}
@@ -166,7 +166,7 @@ export function RulesInfoScreen() {
           </Text>
           <Pressable
             onPress={() => mutate()}
-            className="rounded-xl bg-brand px-8 py-4 shadow-sm active:opacity-90">
+            className="rounded-md bg-blue-700 px-8 py-4 active:bg-blue-800">
             <Text className="text-lg font-bold text-white">Try again</Text>
           </Pressable>
         </View>
@@ -196,13 +196,13 @@ export function RulesInfoScreen() {
                 ))}
               </Fragment>
             ) : (
-              <View className="mb-2.5 rounded-xl bg-brand px-4 py-4 shadow-sm">
+              <View className="mb-2.5 rounded-md bg-blue-700 px-4 py-4">
                 <Text className="text-base font-bold text-white">Info</Text>
               </View>
             )}
             <NavButton
               label="Whose Car?"
-              icon={<TruckIcon color={isFindCarSelected ? '#ffffff' : '#475569'} size={20} />}
+              icon={<TruckIcon color={isFindCarSelected ? '#ffffff' : '#52525b'} size={20} />}
               isSelected={isFindCarSelected}
               onPress={() => setSelectedTabId(FIND_CAR_TAB_ID)}
             />
@@ -231,29 +231,25 @@ export function RulesInfoScreen() {
 
 const navTabBase = {
   marginBottom: 10,
-  borderRadius: 14,
+  borderRadius: 6,
+  minHeight: 56,
   paddingHorizontal: 16,
-  paddingVertical: 17,
+  paddingVertical: 16,
 } as const;
 
 const navTabActiveStyle = {
   ...navTabBase,
-  backgroundColor: '#1b1b52',
-  shadowColor: '#1b1b52',
-  shadowOffset: { width: 0, height: 2 },
-  shadowOpacity: 0.25,
-  shadowRadius: 4,
-  elevation: 3,
+  backgroundColor: '#0c69e9',
 } as const;
 
 const navTabDefaultStyle = {
   ...navTabBase,
-  backgroundColor: '#f1f5f9',
+  backgroundColor: '#f4f4f5',
 } as const;
 
 const navTabPressedStyle = {
   ...navTabBase,
-  backgroundColor: '#e2e8f0',
+  backgroundColor: '#e4e4e7',
 } as const;
 
 const navTabActiveLabelStyle = {
@@ -265,5 +261,5 @@ const navTabActiveLabelStyle = {
 const navTabDefaultLabelStyle = {
   fontSize: 16,
   fontWeight: '600' as const,
-  color: '#475569',
+  color: '#52525b',
 } as const;

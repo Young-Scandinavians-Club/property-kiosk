@@ -218,10 +218,10 @@ function MemberAvatar({
         </View>
       ) : (
         <View
-          className={`items-center justify-center rounded-full${!isSoft ? (isBuyout ? ' bg-green-600' : ' bg-brand') : ''}`}
+          className={`items-center justify-center rounded-full${!isSoft ? (isBuyout ? ' bg-green-600' : ' bg-blue-600') : ''}`}
           style={[{ width: size, height: size }, isSoft ? avatarSoftStyle : null]}>
           <Text
-            className={`font-bold ${isSoft ? 'text-brand' : 'text-white'}`}
+            className={`font-bold ${isSoft ? 'text-blue-600' : 'text-white'}`}
             style={{ fontSize: size * 0.4 }}>
             {initials}
           </Text>
@@ -280,7 +280,7 @@ function BookingDetailSheet({
         {/* Swallow taps on the sheet itself so they don't fall through to the backdrop */}
         <Pressable onPress={(e) => e.stopPropagation()}>
           <View
-            className="rounded-t-3xl bg-white p-5 shadow-lg"
+            className="rounded-t-2xl bg-white p-5 shadow-lg"
             style={{ paddingBottom: Math.max(insets.bottom, 12) + 12 }}>
             <View className="mb-3 h-1.5 w-12 self-center rounded-full bg-zinc-200" />
 
@@ -297,10 +297,10 @@ function BookingDetailSheet({
               <Pressable
                 onPress={onClose}
                 hitSlop={10}
-                className="h-8 w-8 items-center justify-center rounded-full bg-zinc-100 active:opacity-80"
+                className="h-11 w-11 items-center justify-center rounded-full bg-zinc-100 active:opacity-80"
                 accessibilityLabel="Close"
                 accessibilityRole="button">
-                <XMarkIcon color="#52525b" size={16} />
+                <XMarkIcon color="#52525b" size={20} />
               </Pressable>
             </View>
 
@@ -321,15 +321,15 @@ function BookingDetailSheet({
                   </Text>
                 )}
                 {booking.checked_in && (
-                  <View className="flex-row items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2.5 py-0.5">
+                  <View className="flex-row items-center gap-1 rounded border border-green-200 bg-green-100 px-2.5 py-0.5">
                     <CheckCircleIcon color="#16a34a" size={12} />
-                    <Text className="text-xs font-bold text-green-700">Checked In</Text>
+                    <Text className="text-xs font-bold text-green-800">Checked In</Text>
                   </View>
                 )}
               </View>
 
-              <View className="mt-3 rounded-2xl border-2 border-brand/20 bg-brand/5 p-3">
-                <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-brand">
+              <View className="mt-3 rounded-xl border-2 border-blue-200 bg-blue-50 p-3">
+                <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-blue-600">
                   Registered Vehicles
                 </Text>
                 {vehicles.length === 0 ? (
@@ -341,7 +341,7 @@ function BookingDetailSheet({
                     {vehicles.map((v) => (
                       <View
                         key={v.id}
-                        className="flex-row items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3 py-2 shadow-sm">
+                        className="flex-row items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3 py-2">
                         <VehicleIcon type={v.type} size={22} color={getVehicleColorHex(v.color)} />
                         <View className="flex-1">
                           <Text className="text-sm font-bold text-zinc-900">
@@ -412,7 +412,7 @@ function CalendarView({
   const tableWidth = Math.max(ROW_LABEL_WIDTH + gridWidth, contentWidth);
 
   return (
-    <View className="flex-1 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
+    <View className="flex-1 overflow-hidden rounded-xl border border-zinc-200 bg-white">
       <ScrollView
         style={{ flex: 1 }}
         showsVerticalScrollIndicator={true}
@@ -429,16 +429,16 @@ function CalendarView({
                 flexDirection: 'row',
                 height: HEADER_HEIGHT,
                 borderBottomWidth: 1,
-                borderBottomColor: '#e2e8f0',
+                borderBottomColor: '#e4e4e7',
               }}>
               <View
                 style={{
                   width: ROW_LABEL_WIDTH,
                   justifyContent: 'center',
                   paddingHorizontal: 10,
-                  backgroundColor: '#f8fafc',
+                  backgroundColor: '#fafafa',
                   borderRightWidth: 1,
-                  borderRightColor: '#e2e8f0',
+                  borderRightColor: '#e4e4e7',
                 }}>
                 <Text className="text-xs font-bold uppercase tracking-wider text-zinc-500">
                   Room
@@ -454,7 +454,7 @@ function CalendarView({
                       justifyContent: 'center',
                       alignItems: 'center',
                       borderLeftWidth: 1,
-                      borderLeftColor: '#f1f5f9',
+                      borderLeftColor: '#f4f4f5',
                       backgroundColor: isToday ? '#fef3c7' : '#ffffff',
                     }}>
                     <Text
@@ -475,7 +475,7 @@ function CalendarView({
                   height: rowHeight,
                   flexDirection: 'row',
                   borderBottomWidth: 1,
-                  borderBottomColor: '#f1f5f9',
+                  borderBottomColor: '#f4f4f5',
                 }}>
                 {/* Room label */}
                 <View
@@ -484,9 +484,9 @@ function CalendarView({
                     height: rowHeight,
                     justifyContent: 'center',
                     paddingHorizontal: 10,
-                    backgroundColor: '#f8fafc',
+                    backgroundColor: '#fafafa',
                     borderRightWidth: 1,
-                    borderRightColor: '#e2e8f0',
+                    borderRightColor: '#e4e4e7',
                   }}>
                   <Text className="text-sm font-bold text-zinc-700" numberOfLines={2}>
                     {row.label}
@@ -509,8 +509,8 @@ function CalendarView({
                         style={{
                           width: dayWidth,
                           borderLeftWidth: 1,
-                          borderLeftColor: '#f8fafc',
-                          backgroundColor: isToday ? '#fefce8' : '#ffffff',
+                          borderLeftColor: '#fafafa',
+                          backgroundColor: isToday ? '#fffbeb' : '#ffffff',
                         }}
                       />
                     );
@@ -527,7 +527,7 @@ function CalendarView({
                       const left = (colStart - 1) * halfDayWidth;
                       const rawWidth = span * halfDayWidth;
                       const isBuyout = row.isBuyout;
-                      const chevronColor = isBuyout ? '#16a34a' : '#0284c7';
+                      const chevronColor = isBuyout ? '#16a34a' : '#1381fd';
                       const avatarSize = rowHeight - 20;
                       const blockWidth = Math.max(
                         rawWidth - (overflowLeft ? 2 : 4) + (overflowRight ? 2 : 0),
@@ -550,13 +550,13 @@ function CalendarView({
                             top: 4,
                             width: blockWidth,
                             height: rowHeight - 8,
-                            backgroundColor: isBuyout ? '#dcfce7' : '#e0f2fe',
-                            borderColor: isBuyout ? '#bbf7d0' : '#bae6fd',
+                            backgroundColor: isBuyout ? '#dcfce7' : '#d8efff',
+                            borderColor: isBuyout ? '#bbf7d0' : '#b9e3ff',
                             borderWidth: 1,
-                            borderTopLeftRadius: overflowLeft ? 0 : 6,
-                            borderBottomLeftRadius: overflowLeft ? 0 : 6,
-                            borderTopRightRadius: overflowRight ? 0 : 6,
-                            borderBottomRightRadius: overflowRight ? 0 : 6,
+                            borderTopLeftRadius: overflowLeft ? 0 : 4,
+                            borderBottomLeftRadius: overflowLeft ? 0 : 4,
+                            borderTopRightRadius: overflowRight ? 0 : 4,
+                            borderBottomRightRadius: overflowRight ? 0 : 4,
                             borderLeftWidth: overflowLeft ? 0 : 1,
                             borderRightWidth: overflowRight ? 0 : 1,
                             overflow: 'hidden',
@@ -572,7 +572,7 @@ function CalendarView({
                                 alignItems: 'center',
                               }}>
                               <Text
-                                style={{ fontSize: 10, color: chevronColor, fontWeight: '700' }}>
+                                style={{ fontSize: 12, color: chevronColor, fontWeight: '700' }}>
                                 ‹
                               </Text>
                             </View>
@@ -598,7 +598,7 @@ function CalendarView({
                               </View>
                               {rawWidth > 110 && (
                                 <Text
-                                  className={`text-[10px] font-medium ${isBuyout ? 'text-green-800' : 'text-zinc-600'}`}
+                                  className={`text-xs font-medium ${isBuyout ? 'text-green-800' : 'text-zinc-600'}`}
                                   numberOfLines={1}>
                                   {formatGuestCount(booking)} ·{' '}
                                   {formatShortDateRange(
@@ -618,7 +618,7 @@ function CalendarView({
                                 alignItems: 'center',
                               }}>
                               <Text
-                                style={{ fontSize: 10, color: chevronColor, fontWeight: '700' }}>
+                                style={{ fontSize: 12, color: chevronColor, fontWeight: '700' }}>
                                 ›
                               </Text>
                             </View>
@@ -652,7 +652,7 @@ function BookingListCard({
       onPress={() => onPress(booking)}
       accessibilityRole="button"
       accessibilityLabel={`${getMemberDisplayName(booking)}, view booking details`}
-      className="mb-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm active:bg-zinc-50">
+      className="mb-4 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm active:bg-zinc-50">
       {/* Header: Avatar & Name */}
       <View className="flex-row items-center justify-between gap-4">
         <View className="flex-1 flex-row items-center gap-3">
@@ -665,9 +665,9 @@ function BookingListCard({
           </View>
         </View>
         {booking.checked_in && (
-          <View className="flex-row items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-3 py-1.5">
+          <View className="flex-row items-center gap-1.5 rounded border border-green-200 bg-green-100 px-3 py-1.5">
             <CheckCircleIcon color="#16a34a" size={16} />
-            <Text className="text-xs font-bold text-green-700">Checked In</Text>
+            <Text className="text-xs font-bold text-green-800">Checked In</Text>
           </View>
         )}
       </View>
@@ -675,7 +675,7 @@ function BookingListCard({
       {/* Details Section */}
       <View className="mt-4 gap-3 border-t border-zinc-100 pt-4">
         <View className="flex-row justify-between">
-          <Text className="text-sm font-bold uppercase tracking-wide text-zinc-400">
+          <Text className="text-sm font-bold uppercase tracking-wide text-zinc-500">
             Stay Details
           </Text>
         </View>
@@ -702,7 +702,7 @@ function BookingListCard({
               {getBookingVehicles(booking).map((v) => (
                 <View
                   key={v.id}
-                  className="flex-row items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 shadow-sm">
+                  className="flex-row items-center gap-2 rounded-md border border-zinc-200 bg-white px-3 py-2">
                   <VehicleIcon type={v.type} size={20} color={getVehicleColorHex(v.color)} />
                   <Text className="text-sm font-semibold text-zinc-700">
                     {v.color || v.type}
@@ -742,7 +742,7 @@ function BookingListView({
       {sortedBookings.length === 0 ? (
         <View className="flex-1 items-center justify-center py-20">
           <View className="mb-4 h-16 w-16 items-center justify-center rounded-full bg-zinc-100">
-            <CalendarIcon color="#94a3b8" size={32} />
+            <CalendarIcon color="#a1a1aa" size={32} />
           </View>
           <Text className="text-lg font-medium text-zinc-500">No reservations in this period.</Text>
         </View>
@@ -852,7 +852,7 @@ export function GroupScreen() {
     return (
       <KioskScreen title="Who I'm staying with">
         <View className="flex-1 items-center justify-center bg-zinc-50">
-          <ActivityIndicator size="large" color="#0284c7" />
+          <ActivityIndicator size="large" color="#1381fd" />
         </View>
       </KioskScreen>
     );
@@ -870,7 +870,7 @@ export function GroupScreen() {
           </Text>
           <Pressable
             onPress={retry}
-            className="rounded-xl bg-brand px-8 py-4 shadow-sm active:opacity-90">
+            className="rounded-md bg-blue-700 px-8 py-4 active:bg-blue-800">
             <Text className="text-lg font-bold text-white">Try again</Text>
           </Pressable>
         </View>
@@ -883,14 +883,14 @@ export function GroupScreen() {
       <KioskScreen title="Who I'm staying with">
         <View className="flex-1 p-4">
           {/* iOS-Style Segmented Control */}
-          <View className="shadow-inner mb-4 flex-row self-center rounded-lg bg-zinc-200/60 p-1">
+          <View className="mb-4 flex-row self-center rounded-md bg-zinc-100 p-1">
             <Pressable
               onPress={() => setSelectedTabId('calendar')}
               className="flex-row items-center gap-2 rounded-md px-6 py-2.5"
               style={selectedTabId === 'calendar' ? tabActiveStyle : undefined}>
               <CalendarIcon
                 size={18}
-                color={selectedTabId === 'calendar' ? '#0f172a' : '#64748b'}
+                color={selectedTabId === 'calendar' ? '#18181b' : '#71717a'}
               />
               <Text
                 className={`text-sm font-bold ${selectedTabId === 'calendar' ? 'text-zinc-900' : 'text-zinc-500'}`}>
@@ -901,7 +901,7 @@ export function GroupScreen() {
               onPress={() => setSelectedTabId('list')}
               className="flex-row items-center gap-2 rounded-md px-6 py-2.5"
               style={selectedTabId === 'list' ? tabActiveStyle : undefined}>
-              <ListBulletIcon size={18} color={selectedTabId === 'list' ? '#0f172a' : '#64748b'} />
+              <ListBulletIcon size={18} color={selectedTabId === 'list' ? '#18181b' : '#71717a'} />
               <Text
                 className={`text-sm font-bold ${selectedTabId === 'list' ? 'text-zinc-900' : 'text-zinc-500'}`}>
                 List
@@ -942,11 +942,11 @@ export function GroupScreen() {
 // stay as a style object rather than a Tailwind className.
 const avatarSoftStyle = {
   borderWidth: 1,
-  borderColor: 'rgba(27,27,82,0.2)',
-  backgroundColor: 'rgba(27,27,82,0.1)',
+  borderColor: 'rgba(19,129,253,0.2)',
+  backgroundColor: 'rgba(19,129,253,0.1)',
 } as const;
 
-// The active tab needs a white background + shadow.  shadow-sm in a
+// The active tab needs a white background + subtle shadow. A
 // *conditional* className would trigger NativeWind's upgrade-warning crash, so
 // we keep it here and apply it via the style prop when the tab is selected.
 const tabActiveStyle = {

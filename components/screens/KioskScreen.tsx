@@ -20,10 +20,10 @@ export function KioskScreen({ title, children }: KioskScreenProps) {
           className="h-12 w-12 items-center justify-center rounded-full bg-zinc-100 active:opacity-80"
           accessibilityRole="button"
           accessibilityLabel="Go back">
-          <ChevronLeftIcon color="#1b1b52" />
+          <ChevronLeftIcon color="#1381fd" />
         </Pressable>
 
-        <Text className="ml-4 text-2xl font-bold text-brand">{title}</Text>
+        <Text className="ml-4 text-2xl font-bold text-zinc-900">{title}</Text>
       </View>
 
       <View className="mt-8 flex-1">{children}</View>

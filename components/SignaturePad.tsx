@@ -107,7 +107,7 @@ export function SignaturePad({ height = 180, onChange, onDrawingChange }: Props)
             <Path
               key={i}
               d={d}
-              stroke="#0f172a"
+              stroke="#18181b"
               strokeWidth={2.5}
               fill="none"
               strokeLinecap="round"
@@ -117,7 +117,7 @@ export function SignaturePad({ height = 180, onChange, onDrawingChange }: Props)
           {current ? (
             <Path
               d={current}
-              stroke="#0f172a"
+              stroke="#18181b"
               strokeWidth={2.5}
               fill="none"
               strokeLinecap="round"

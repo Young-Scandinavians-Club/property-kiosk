@@ -28,7 +28,7 @@ function SectionCard({ section }: { section: WaiverSection }) {
   const isRelease = section.kind === 'release';
   return (
     <View
-      className={`mb-5 rounded-2xl border p-5 ${
+      className={`mb-5 rounded-xl border p-5 ${
         isRelease ? 'border-amber-400 bg-amber-50' : 'border-zinc-200 bg-white'
       }`}>
       <Text
@@ -92,7 +92,7 @@ function WaiverReader({ waiver, notice, onContinue, onUsePaper }: ReaderProps) {
         {waiver.sections.map((s) => (
           <SectionCard key={s.id} section={s} />
         ))}
-        <Text className="mb-2 mt-1 text-center text-xs text-zinc-400">
+        <Text className="mb-2 mt-1 text-center text-xs text-zinc-500">
           Version {waiver.version} · ID {waiver.sha256.slice(0, 12)}
         </Text>
       </ScrollView>
@@ -106,14 +106,14 @@ function WaiverReader({ waiver, notice, onContinue, onUsePaper }: ReaderProps) {
         <View className="flex-row gap-4">
           <Pressable
             onPress={onUsePaper}
-            className="flex-1 items-center justify-center rounded-xl border-2 border-zinc-200 bg-white py-4 active:bg-zinc-50">
+            className="flex-1 items-center justify-center rounded-md border border-zinc-300 bg-white py-4 active:bg-zinc-50">
             <Text className="text-base font-bold text-zinc-700">Use the paper book</Text>
           </Pressable>
           <Pressable
             onPress={onContinue}
             disabled={!canContinue}
             accessibilityState={{ disabled: !canContinue }}
-            className="flex-[2] items-center justify-center rounded-xl bg-brand py-4 active:opacity-90 disabled:opacity-40">
+            className="flex-[2] items-center justify-center rounded-md bg-blue-700 py-4 active:bg-blue-800 disabled:opacity-40">
             <Text className="text-lg font-bold text-white">I’ve read it — continue</Text>
           </Pressable>
         </View>
@@ -135,7 +135,7 @@ function HostAgreementCard({
 }) {
   return (
     <View className="mt-6">
-      <View className="mb-3 rounded-2xl border border-zinc-200 bg-white p-5">
+      <View className="mb-3 rounded-xl border border-zinc-100 bg-white p-5">
         <Text className="mb-3 text-lg font-bold tracking-tight text-zinc-900">
           {hostAgreement.title}
         </Text>
@@ -172,12 +172,12 @@ function Checkbox({
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       accessibilityLabel={accessibilityLabel}
-      className={`flex-row items-start gap-4 rounded-2xl border-2 p-4 ${
-        checked ? 'border-brand bg-zinc-50' : 'border-zinc-200 bg-white'
+      className={`flex-row items-start gap-4 rounded-xl border-2 p-4 ${
+        checked ? 'border-blue-600 bg-blue-50' : 'border-zinc-200 bg-white'
       }`}>
       <View
         className={`mt-0.5 h-7 w-7 items-center justify-center rounded-full border-2 ${
-          checked ? 'border-brand bg-brand' : 'border-zinc-300'
+          checked ? 'border-blue-600 bg-blue-600' : 'border-zinc-300'
         }`}>
         {checked ? <CheckCircleSolidIcon color="white" size={18} /> : null}
       </View>
@@ -188,14 +188,14 @@ function Checkbox({
 
 function FieldLabel({ children }: { children: string }) {
   return (
-    <Text className="mb-2 mt-5 text-xs font-bold uppercase tracking-wider text-zinc-400">
+    <Text className="mb-2 mt-5 text-xs font-bold uppercase tracking-wider text-zinc-500">
       {children}
     </Text>
   );
 }
 
 const inputClass =
-  'w-full rounded-xl border border-zinc-300 bg-zinc-50 px-4 py-3 text-lg text-zinc-900';
+  'w-full rounded border border-zinc-300 bg-white shadow-sm focus:border-blue-600 px-4 py-3 text-lg text-zinc-900';
 
 interface MinorDraft extends Minor {
   included: boolean;
@@ -303,10 +303,10 @@ function SignTask({
       contentContainerStyle={{ padding: 24, paddingBottom: 48 }}
       scrollEnabled={!drawing}
       keyboardShouldPersistTaps="handled">
-      <Text className="text-xs font-bold uppercase tracking-wider text-brand">
+      <Text className="text-xs font-bold uppercase tracking-wider text-blue-600">
         Person {position.index} of {position.total}
       </Text>
-      <Text className="mt-1 text-2xl font-extrabold text-zinc-900">{heading}</Text>
+      <Text className="mt-1 text-2xl font-bold text-zinc-900">{heading}</Text>
       {task.role === 'member' ? (
         <Text className="mt-1 text-base text-zinc-500">
           The member who made the booking signs for themselves.
@@ -330,10 +330,10 @@ function SignTask({
               accessibilityRole="radio"
               accessibilityState={{ selected: role === r }}
               className={`flex-1 items-center rounded-xl border-2 px-3 py-3 ${
-                role === r ? 'border-brand bg-zinc-50' : 'border-zinc-200 bg-white'
+                role === r ? 'border-blue-600 bg-blue-50' : 'border-zinc-200 bg-white'
               }`}>
               <Text
-                className={`text-center font-bold ${role === r ? 'text-brand' : 'text-zinc-500'}`}>
+                className={`text-center font-bold ${role === r ? 'text-blue-600' : 'text-zinc-500'}`}>
                 {r === 'adult_guest' ? 'Adult (18+) guest' : 'Parent / guardian of a child'}
               </Text>
             </Pressable>
@@ -342,7 +342,7 @@ function SignTask({
       ) : null}
 
       {isGuardian ? (
-        <View className="mt-5 rounded-2xl border border-zinc-200 bg-white p-4">
+        <View className="mt-5 rounded-xl border border-zinc-100 bg-white p-4">
           <Text className="text-base font-bold text-zinc-900">Children you are signing for</Text>
           <Text className="mt-1 text-sm text-zinc-500">
             Only a parent or legal guardian can sign for a child.
@@ -355,7 +355,7 @@ function SignTask({
                 accessibilityState={{ checked: m.included }}
                 accessibilityLabel={`Include ${m.first_name || 'child'}`}
                 className={`h-7 w-7 items-center justify-center rounded-full border-2 ${
-                  m.included ? 'border-brand bg-brand' : 'border-zinc-300'
+                  m.included ? 'border-blue-600 bg-blue-600' : 'border-zinc-300'
                 }`}>
                 {m.included ? <CheckCircleSolidIcon color="white" size={18} /> : null}
               </Pressable>
@@ -369,28 +369,28 @@ function SignTask({
                     value={m.first_name}
                     onChangeText={(t) => updateMinor(m.key, { first_name: t })}
                     placeholder="First name"
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor="#a1a1aa"
                     autoCapitalize="words"
                     autoCorrect={false}
                     accessibilityLabel="Child first name"
-                    className="flex-1 rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-2 text-base text-zinc-900"
+                    className="flex-1 rounded border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900 shadow-sm focus:border-blue-600"
                   />
                   <TextInput
                     value={m.last_name}
                     onChangeText={(t) => updateMinor(m.key, { last_name: t })}
                     placeholder="Last name"
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor="#a1a1aa"
                     autoCapitalize="words"
                     autoCorrect={false}
                     accessibilityLabel="Child last name"
-                    className="flex-1 rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-2 text-base text-zinc-900"
+                    className="flex-1 rounded border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900 shadow-sm focus:border-blue-600"
                   />
                 </>
               )}
             </View>
           ))}
           <Pressable onPress={addMinor} className="mt-3 self-start py-1">
-            <Text className="text-base font-bold text-brand">+ Add a child</Text>
+            <Text className="text-base font-bold text-blue-600">+ Add a child</Text>
           </Pressable>
         </View>
       ) : null}
@@ -402,7 +402,7 @@ function SignTask({
         value={fullName}
         onChangeText={setFullName}
         placeholder="First and last name"
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor="#a1a1aa"
         autoCapitalize="words"
         autoCorrect={false}
         accessibilityLabel="Full name"
@@ -416,7 +416,7 @@ function SignTask({
         value={email}
         onChangeText={setEmail}
         placeholder="Email"
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor="#a1a1aa"
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"
@@ -427,7 +427,7 @@ function SignTask({
         value={phone}
         onChangeText={setPhone}
         placeholder="Phone"
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor="#a1a1aa"
         keyboardType="phone-pad"
         accessibilityLabel="Phone"
         className={`${inputClass} mt-3`}
@@ -440,7 +440,7 @@ function SignTask({
         className="mt-3 flex-row items-center gap-3 py-1">
         <View
           className={`h-6 w-6 items-center justify-center rounded-md border-2 ${
-            wantsCopy ? 'border-brand bg-brand' : 'border-zinc-300'
+            wantsCopy ? 'border-blue-600 bg-blue-600' : 'border-zinc-300'
           }`}>
           {wantsCopy ? <CheckCircleSolidIcon color="white" size={16} /> : null}
         </View>
@@ -492,7 +492,7 @@ function SignTask({
 
       <Pressable
         onPress={handleSign}
-        className="mt-6 w-full items-center justify-center rounded-xl bg-brand py-5 active:opacity-90">
+        className="mt-6 w-full items-center justify-center rounded-md bg-blue-700 py-5 active:bg-blue-800">
         <Text className="text-xl font-bold text-white">I Agree & Sign</Text>
       </Pressable>
       <Text className="mt-3 text-center text-sm text-zinc-500">
@@ -593,7 +593,7 @@ function Identify({
       className="flex-1"
       contentContainerStyle={{ padding: 24, paddingBottom: 48 }}
       keyboardShouldPersistTaps="handled">
-      <Text className="text-2xl font-extrabold text-zinc-900">Have you signed in here before?</Text>
+      <Text className="text-2xl font-bold text-zinc-900">Have you signed in here before?</Text>
       <Text className="mt-2 text-base text-zinc-500">
         {task.suggestedName ? `Hand the tablet to ${task.suggestedName}. ` : ''}
         If you signed the waiver within the last {WAIVER_VALIDITY_MONTHS} months you don’t need to
@@ -604,7 +604,7 @@ function Identify({
         value={identity.fullName}
         onChangeText={(t) => setIdentity((i) => ({ ...i, fullName: t }))}
         placeholder="Full name"
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor="#a1a1aa"
         autoCapitalize="words"
         autoCorrect={false}
         accessibilityLabel="Full name to look up"
@@ -614,7 +614,7 @@ function Identify({
         value={identity.email}
         onChangeText={(t) => setIdentity((i) => ({ ...i, email: t }))}
         placeholder="Email"
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor="#a1a1aa"
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"
@@ -625,7 +625,7 @@ function Identify({
         value={identity.phone}
         onChangeText={(t) => setIdentity((i) => ({ ...i, phone: t }))}
         placeholder="Phone"
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor="#a1a1aa"
         keyboardType="phone-pad"
         accessibilityLabel="Phone to look up"
         className={`${inputClass} mt-3`}
@@ -642,14 +642,14 @@ function Identify({
       <Pressable
         onPress={lookUp}
         disabled={busy}
-        className="mt-6 items-center rounded-xl bg-brand py-4 active:opacity-90 disabled:opacity-60">
+        className="mt-6 items-center rounded-md bg-blue-700 py-4 active:bg-blue-800 disabled:opacity-60">
         <Text className="text-lg font-bold text-white">
           {busy ? 'Checking…' : 'Find my waiver'}
         </Text>
       </Pressable>
       <Pressable
         onPress={onFirstVisit}
-        className="mt-3 items-center rounded-xl border-2 border-zinc-200 bg-white py-4 active:bg-zinc-50">
+        className="mt-3 items-center rounded-md border border-zinc-300 bg-white py-4 active:bg-zinc-50">
         <Text className="text-base font-bold text-zinc-700">
           First visit, or signing for a child — continue
         </Text>
@@ -699,9 +699,9 @@ function Welcome({
 
   return (
     <ScrollView className="flex-1" contentContainerStyle={{ padding: 24, paddingBottom: 48 }}>
-      <View className="items-center rounded-3xl border border-zinc-100 bg-white p-6">
+      <View className="items-center rounded-xl border border-zinc-100 bg-white p-6">
         <CheckCircleSolidIcon color="#16a34a" size={48} />
-        <Text className="mt-3 text-center text-2xl font-extrabold text-zinc-900">
+        <Text className="mt-3 text-center text-2xl font-bold text-zinc-900">
           Welcome back{identity.fullName ? `, ${identity.fullName}` : ''}
         </Text>
         <Text className="mt-2 text-center text-base text-zinc-500">
@@ -711,7 +711,7 @@ function Welcome({
       </View>
 
       {seasonalNotice ? (
-        <View className="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-4">
+        <View className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4">
           <Text className="text-sm font-bold uppercase tracking-wider text-amber-800">
             Current notice
           </Text>
@@ -750,7 +750,7 @@ function Welcome({
             })
           );
         }}
-        className="mt-6 items-center rounded-xl bg-brand py-5 active:opacity-90">
+        className="mt-6 items-center rounded-md bg-blue-700 py-5 active:bg-blue-800">
         <Text className="text-xl font-bold text-white">Check in for this stay</Text>
       </Pressable>
       <Pressable onPress={onSignAgain} className="mt-3 items-center py-3">
@@ -848,7 +848,7 @@ export function SignFlow({
             lookupSeq.current += 1;
             setPhase('read');
           }}
-          className="rounded-xl border-2 border-zinc-200 bg-white px-6 py-3 active:bg-zinc-50">
+          className="rounded-md border border-zinc-300 bg-white px-6 py-3 active:bg-zinc-50">
           <Text className="text-base font-bold text-zinc-700">Skip the check and sign instead</Text>
         </Pressable>
         <Pressable
@@ -944,14 +944,14 @@ export function SignReview({
   return (
     <View className="flex-1">
       <ScrollView className="flex-1" contentContainerStyle={{ padding: 24 }}>
-        <Text className="mb-2 text-2xl font-extrabold text-zinc-900">Ready to finish</Text>
+        <Text className="mb-2 text-2xl font-bold text-zinc-900">Ready to finish</Text>
         <Text className="mb-6 text-base text-zinc-500">
           {mode === 'check_in'
             ? 'These people have signed. Anyone who is not here yet can sign on this tablet when they arrive.'
             : 'These people will be added to the stay’s sign-in record.'}
         </Text>
 
-        <View className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
+        <View className="overflow-hidden rounded-xl border border-zinc-100 bg-white">
           {signatures.map((s, i) => (
             <View
               key={s.clientSignatureId}
@@ -998,7 +998,7 @@ export function SignReview({
             onPress={onAddAnother}
             disabled={isSubmitting}
             className="mt-6 self-start py-2 disabled:opacity-40">
-            <Text className="text-base font-bold text-brand">+ Add another person</Text>
+            <Text className="text-base font-bold text-blue-600">+ Add another person</Text>
           </Pressable>
         ) : null}
 
@@ -1015,7 +1015,7 @@ export function SignReview({
         <Pressable
           onPress={onSubmit}
           disabled={isSubmitting}
-          className="items-center justify-center rounded-xl bg-brand py-4 active:opacity-90 disabled:opacity-50">
+          className="items-center justify-center rounded-md bg-blue-700 py-4 active:bg-blue-800 disabled:opacity-50">
           <Text className="text-lg font-bold text-white">
             {isSubmitting ? 'Saving…' : mode === 'check_in' ? 'Complete Check-In' : 'Save sign-in'}
           </Text>

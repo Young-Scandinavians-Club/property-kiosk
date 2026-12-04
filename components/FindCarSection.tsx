@@ -29,8 +29,8 @@ function FilterChip({
   return (
     <Pressable
       onPress={onPress}
-      className={`flex-row items-center gap-2 rounded-full border-2 px-4 py-2 ${
-        isSelected ? 'border-brand bg-brand' : 'border-zinc-200 bg-white'
+      className={`min-h-[44px] flex-row items-center gap-2 rounded-md border-2 px-4 py-2 ${
+        isSelected ? 'border-blue-600 bg-blue-600' : 'border-zinc-200 bg-white'
       }`}>
       {swatchColor && (
         <View
@@ -48,7 +48,7 @@ function FilterChip({
 function VehicleResultRow({ entry }: { entry: VehicleEntry }) {
   const { vehicle, booking } = entry;
   return (
-    <View className="flex-row items-center gap-4 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
+    <View className="flex-row items-center gap-4 rounded-xl border border-zinc-100 bg-white p-4">
       <View
         className="h-14 w-14 items-center justify-center rounded-xl"
         style={{ backgroundColor: `${getVehicleColorHex(vehicle.color)}22` }}>
@@ -61,7 +61,7 @@ function VehicleResultRow({ entry }: { entry: VehicleEntry }) {
         {vehicle.make ? <Text className="text-sm text-zinc-500">{vehicle.make}</Text> : null}
       </View>
       <View className="items-end">
-        <Text className="text-sm font-bold text-brand">{getMemberDisplayName(booking)}</Text>
+        <Text className="text-sm font-bold text-blue-600">{getMemberDisplayName(booking)}</Text>
         <Text className="text-xs text-zinc-500">
           {booking.booking_mode === 'buyout'
             ? 'Full Buyout'
@@ -126,7 +126,7 @@ export function FindCarSection({ property }: { property: PropertySlug }) {
   if (isLoading) {
     return (
       <View className="flex-1 items-center justify-center py-20">
-        <ActivityIndicator size="large" color="#0284c7" />
+        <ActivityIndicator size="large" color="#1381fd" />
       </View>
     );
   }
@@ -139,7 +139,7 @@ export function FindCarSection({ property }: { property: PropertySlug }) {
         </Text>
         <Pressable
           onPress={() => mutate()}
-          className="rounded-xl bg-brand px-8 py-4 shadow-sm active:opacity-90">
+          className="rounded-md bg-blue-700 px-8 py-4 active:bg-blue-800">
           <Text className="text-lg font-bold text-white">Try again</Text>
         </Pressable>
       </View>
@@ -159,8 +159,8 @@ export function FindCarSection({ property }: { property: PropertySlug }) {
       </View>
 
       {entries.length === 0 ? (
-        <View className="items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-10">
-          <MagnifyingGlassIcon color="#94a3b8" size={32} />
+        <View className="items-center gap-3 rounded-xl border border-zinc-100 bg-white p-10">
+          <MagnifyingGlassIcon color="#a1a1aa" size={32} />
           <Text className="text-center text-base font-medium text-zinc-500">
             No vehicles are registered today.
           </Text>
@@ -169,7 +169,7 @@ export function FindCarSection({ property }: { property: PropertySlug }) {
         <>
           {colorOptions.length > 1 && (
             <View>
-              <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-zinc-400">
+              <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-zinc-500">
                 Color
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -190,7 +190,7 @@ export function FindCarSection({ property }: { property: PropertySlug }) {
 
           {typeOptions.length > 1 && (
             <View>
-              <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-zinc-400">
+              <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-zinc-500">
                 Type
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>

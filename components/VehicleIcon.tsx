@@ -34,7 +34,7 @@ function normalizeType(type: string): VehicleType {
   return 'Sedan';
 }
 
-export function VehicleIcon({ type, size = 20, color = '#6b7280' }: VehicleIconProps) {
+export function VehicleIcon({ type, size = 20, color = '#71717a' }: VehicleIconProps) {
   const Icon = ICONS[normalizeType(type)];
   if (!Icon) return null;
   return <Icon width={size} height={size} color={color} />;

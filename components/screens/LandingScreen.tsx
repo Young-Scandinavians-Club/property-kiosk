@@ -39,7 +39,7 @@ function PrimaryActionButton({
   return (
     <Pressable
       onPress={onPress}
-      className="w-full flex-row items-center justify-center gap-3 rounded-2xl bg-brand px-6 py-5 shadow-sm active:opacity-90">
+      className="min-h-[56px] w-full flex-row items-center justify-center gap-3 rounded-md bg-blue-700 px-6 py-5 active:bg-blue-800">
       <View className="-mt-1 h-6 w-6">{icon}</View>
       <Text className="text-lg font-bold text-white">{label}</Text>
     </Pressable>
@@ -63,10 +63,10 @@ function MenuRow({
         onPress={onPress}
         className="flex-row items-center justify-between bg-white px-5 py-4 active:bg-zinc-50">
         <View className="flex-row items-center gap-4">
-          <View className="rounded-lg bg-zinc-100 p-2">{icon}</View>
+          <View className="rounded-md bg-zinc-100 p-2">{icon}</View>
           <Text className="text-base font-semibold text-zinc-800">{label}</Text>
         </View>
-        <ChevronRightIcon color="#94a3b8" size={20} />
+        <ChevronRightIcon color="#a1a1aa" size={20} />
       </Pressable>
       {!isLast && <View className="ml-[60px] h-[1px] bg-zinc-100" />}
     </>
@@ -116,7 +116,7 @@ function EventCard({ event, onPress }: { event: Event; onPress: () => void }) {
     <Pressable
       onPress={onPress}
       style={styles.eventCard}
-      className="overflow-hidden rounded-2xl shadow-md active:opacity-90">
+      className="overflow-hidden rounded-2xl active:opacity-90">
       {coverUrl ? (
         <Image source={{ uri: coverUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       ) : (
@@ -138,7 +138,7 @@ function EventCard({ event, onPress }: { event: Event; onPress: () => void }) {
         </Text>
 
         <View style={styles.metaRow}>
-          <CalendarDaysIcon color="rgba(255,255,255,0.8)" size={11} />
+          <CalendarDaysIcon color="rgba(255,255,255,0.8)" size={12} />
           <Text style={styles.metaText} numberOfLines={1}>
             {dateLabel} · {timeLabel}
           </Text>
@@ -146,7 +146,7 @@ function EventCard({ event, onPress }: { event: Event; onPress: () => void }) {
 
         {event.pricing_info ? (
           <View style={styles.metaRow}>
-            <TicketIcon color="rgba(255,255,255,0.9)" size={11} />
+            <TicketIcon color="rgba(255,255,255,0.9)" size={12} />
             <Text style={styles.priceText}>{event.pricing_info.display_text}</Text>
           </View>
         ) : null}
@@ -163,7 +163,7 @@ const CARD_SIZE = 240;
 
 const styles = StyleSheet.create({
   eventCard: { width: CARD_SIZE, height: CARD_SIZE },
-  eventCardFallback: { backgroundColor: '#1e293b' },
+  eventCardFallback: { backgroundColor: '#27272a' },
   eventCardScrim: { backgroundColor: 'rgba(0,0,0,0.08)' },
   eventCardGradient: {
     position: 'absolute',
@@ -186,16 +186,22 @@ const styles = StyleSheet.create({
   sellingFastBadge: {
     alignSelf: 'flex-start',
     backgroundColor: '#fbbf24',
-    borderRadius: 999,
+    borderRadius: 4,
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 4,
     marginBottom: 4,
   },
-  sellingFastText: { fontSize: 9, fontWeight: '700', color: '#78350f' },
-  cardTitle: { fontSize: 14, fontWeight: '700', color: 'white', lineHeight: 18 },
+  sellingFastText: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: '#78350f',
+    textTransform: 'uppercase',
+    letterSpacing: 1.2,
+  },
+  cardTitle: { fontSize: 14, fontWeight: '900', color: 'white', lineHeight: 18 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { fontSize: 11, color: 'rgba(255,255,255,0.8)', flexShrink: 1 },
-  priceText: { fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.95)' },
+  metaText: { fontSize: 12, color: 'rgba(255,255,255,0.8)', flexShrink: 1 },
+  priceText: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.95)' },
   eventStrip: { marginHorizontal: -24 },
   eventStripContent: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, gap: 12 },
 });
@@ -219,11 +225,11 @@ function UpcomingEventsSection({
         Upcoming YSC Events
       </Text>
       {error ? (
-        <View className="flex-row items-center gap-3 rounded-2xl border border-red-100 bg-red-50 px-4 py-3">
+        <View className="flex-row items-center gap-3 rounded-xl border border-red-100 bg-red-50 px-4 py-3">
           <ActivityIndicator size="small" color="#ef4444" />
           <View>
-            <Text className="text-sm font-semibold text-red-500">Could not load events</Text>
-            <Text className="text-xs text-red-400">Retrying…</Text>
+            <Text className="text-sm font-semibold text-red-700">Could not load events</Text>
+            <Text className="text-xs text-red-600">Retrying…</Text>
           </View>
         </View>
       ) : (
@@ -276,10 +282,10 @@ export function LandingScreen() {
             style={{ width: 160, height: 160 }}
           />
           <View className="mt-6 items-center">
-            <Text className="text-sm font-bold uppercase tracking-widest text-zinc-400">
+            <Text className="text-sm font-bold uppercase tracking-widest text-zinc-500">
               Welcome to
             </Text>
-            <Text className="mt-1 text-center text-3xl font-extrabold text-zinc-900">
+            <Text className="mt-1 text-center text-3xl font-black text-zinc-900">
               {info?.name ?? 'YSC Property'}
             </Text>
           </View>
@@ -287,7 +293,7 @@ export function LandingScreen() {
 
         {queue.pending > 0 || queue.failed > 0 ? (
           <View
-            className="mb-6 w-full rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3"
+            className="mb-6 w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"
             accessibilityRole="alert">
             {queue.pending > 0 ? (
               <Text className="text-sm font-semibold text-amber-900">
@@ -316,7 +322,7 @@ export function LandingScreen() {
           <Text className="mb-3 ml-2 text-xs font-bold uppercase tracking-wider text-zinc-500">
             More options
           </Text>
-          <View className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
+          <View className="overflow-hidden rounded-xl border border-zinc-100 bg-white">
             <MenuRow
               label="Who I'm staying with"
               icon={<ClipboardDocumentCheckIcon color="#71717a" size={20} />}

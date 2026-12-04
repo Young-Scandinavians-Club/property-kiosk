@@ -114,23 +114,23 @@ function CheckInBreadcrumb({ currentStep }: { currentStep: Step }) {
           <View
             className={`h-8 w-8 items-center justify-center rounded-full ${
               isCompleted
-                ? 'bg-brand'
+                ? 'bg-blue-600'
                 : isCurrent
-                  ? 'border-2 border-brand bg-brand'
+                  ? 'border-2 border-blue-600 bg-blue-600'
                   : 'border-2 border-zinc-200 bg-white'
             }`}>
             {isCompleted ? (
               <CheckCircleSolidIcon color="white" size={18} />
             ) : (
               <Text
-                className={`text-sm font-semibold ${isCurrent ? 'text-white' : 'text-zinc-400'}`}>
+                className={`text-sm font-semibold ${isCurrent ? 'text-white' : 'text-zinc-500'}`}>
                 {i + 1}
               </Text>
             )}
           </View>
           <Text
             className={`text-xs font-medium ${
-              isCompleted ? 'text-zinc-500' : isCurrent ? 'text-brand' : 'text-zinc-400'
+              isCompleted ? 'text-zinc-500' : isCurrent ? 'text-blue-600' : 'text-zinc-500'
             }`}
             numberOfLines={1}>
             {label}
@@ -138,7 +138,7 @@ function CheckInBreadcrumb({ currentStep }: { currentStep: Step }) {
         </View>
         {i < CHECK_IN_STEPS.length - 1 && (
           <ChevronRightIcon
-            color={i < currentIndex ? '#1b1b52' : '#d1d5db'}
+            color={i < currentIndex ? '#1381fd' : '#d4d4d8'}
             size={16}
             style={{ marginHorizontal: 4 }}
           />
@@ -185,7 +185,7 @@ interface VehicleFormCardProps {
 
 function VehicleFormCard({ index, vehicle, canRemove, onChange, onRemove }: VehicleFormCardProps) {
   return (
-    <View className="mb-6 rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm">
+    <View className="mb-6 rounded-xl border border-zinc-100 bg-white p-5">
       <View className="mb-4 flex-row items-center justify-between border-b border-zinc-100 pb-4">
         <Text className="text-base font-bold text-zinc-900">Vehicle {index + 1}</Text>
         {canRemove && (
@@ -197,7 +197,7 @@ function VehicleFormCard({ index, vehicle, canRemove, onChange, onRemove }: Vehi
 
       <View className="flex-col">
         <View className="mb-6 overflow-hidden">
-          <Text className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-400">
+          <Text className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-500">
             Type
           </Text>
           <View className="flex-row flex-wrap gap-2">
@@ -205,16 +205,18 @@ function VehicleFormCard({ index, vehicle, canRemove, onChange, onRemove }: Vehi
               <Pressable
                 key={value}
                 onPress={() => onChange(index, 'type', value)}
-                className={`min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border-2 py-2 ${
-                  vehicle.type === value ? 'border-brand bg-zinc-50' : 'border-zinc-100 bg-zinc-50'
+                className={`min-w-0 flex-1 items-center justify-center gap-1 rounded-md border-2 py-2 ${
+                  vehicle.type === value
+                    ? 'border-blue-600 bg-blue-50'
+                    : 'border-zinc-100 bg-zinc-50'
                 }`}>
                 <VehicleIcon
                   type={value as 'Sedan' | 'SUV' | 'Hatchback' | 'Pickup Truck' | 'Van'}
                   size={24}
-                  color={vehicle.type === value ? '#1b1b52' : '#94a3b8'}
+                  color={vehicle.type === value ? '#1381fd' : '#a1a1aa'}
                 />
                 <Text
-                  className={`text-xs font-bold ${vehicle.type === value ? 'text-brand' : 'text-zinc-500'}`}>
+                  className={`text-xs font-bold ${vehicle.type === value ? 'text-blue-600' : 'text-zinc-500'}`}>
                   {label}
                 </Text>
               </Pressable>
@@ -223,7 +225,7 @@ function VehicleFormCard({ index, vehicle, canRemove, onChange, onRemove }: Vehi
         </View>
 
         <View className="mb-6 overflow-hidden">
-          <Text className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-400">
+          <Text className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-500">
             Color
           </Text>
           <View className="flex-row flex-wrap gap-3">
@@ -248,15 +250,15 @@ function VehicleFormCard({ index, vehicle, canRemove, onChange, onRemove }: Vehi
         </View>
 
         <View>
-          <Text className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-400">
+          <Text className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-500">
             Make & Model
           </Text>
           <TextInput
             value={vehicle.make}
             onChangeText={(t) => onChange(index, 'make', t)}
             placeholder="e.g. Subaru Outback"
-            placeholderTextColor="#94a3b8"
-            className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-base text-zinc-900"
+            placeholderTextColor="#a1a1aa"
+            className="w-full rounded border border-zinc-300 bg-white px-4 py-3 text-base text-zinc-900 shadow-sm focus:border-blue-600"
           />
         </View>
       </View>
@@ -287,13 +289,13 @@ export function CheckInScreen() {
           <Animated.View
             entering={FadeIn.duration(300)}
             className="flex-1 items-center justify-center px-6 pb-32">
-            <View className="mb-8 h-28 w-28 items-center justify-center rounded-full bg-brand/10">
-              <MagnifyingGlassIcon color="#1b1b52" size={64} />
+            <View className="mb-8 h-28 w-28 items-center justify-center rounded-full bg-blue-50">
+              <MagnifyingGlassIcon color="#1381fd" size={64} />
             </View>
             <Text className="mb-6 text-center text-lg text-zinc-600">
               Enter the last name on your booking to pull up your reservation.
             </Text>
-            <View className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
+            <View className="w-full max-w-md rounded-xl border border-zinc-100 bg-white p-6">
               <TextInput
                 value={state.lastName}
                 onChangeText={(t) => {
@@ -301,13 +303,13 @@ export function CheckInScreen() {
                   actions.setSearchError(null);
                 }}
                 placeholder="e.g. Smith"
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor="#a1a1aa"
                 autoCapitalize="words"
                 autoCorrect={false}
                 editable={!state.isSearching}
                 onSubmitEditing={actions.handleSearch}
                 returnKeyType="search"
-                className="w-full rounded-xl border border-zinc-300 bg-zinc-50 px-4 py-4 text-lg text-zinc-900"
+                className="w-full rounded border border-zinc-300 bg-white px-4 py-4 text-lg text-zinc-900 shadow-sm focus:border-blue-600"
                 accessibilityLabel="Last name"
               />
               {state.searchError ? (
@@ -316,7 +318,7 @@ export function CheckInScreen() {
               <Pressable
                 onPress={actions.handleSearch}
                 disabled={state.isSearching}
-                className="mt-6 w-full flex-row items-center justify-center gap-2 rounded-xl bg-brand py-4 active:opacity-90 disabled:opacity-70">
+                className="mt-6 w-full flex-row items-center justify-center gap-2 rounded-md bg-blue-700 py-4 active:bg-blue-800 disabled:opacity-70">
                 {state.isSearching ? (
                   <ActivityIndicator color="white" />
                 ) : (
@@ -342,12 +344,12 @@ export function CheckInScreen() {
                   <Pressable
                     key={b.id}
                     onPress={() => actions.handleSelectBooking(b)}
-                    className="flex-row items-center justify-between rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm active:bg-zinc-50">
+                    className="flex-row items-center justify-between rounded-xl border border-zinc-200 bg-white p-5 shadow-sm active:bg-zinc-50">
                     <View className="flex-1 pr-4">
                       <Text className="text-xl font-bold text-zinc-900">
                         {getMemberDisplayName(b.member)}
                       </Text>
-                      <Text className="mt-1 text-base font-medium text-brand">
+                      <Text className="mt-1 text-base font-medium text-blue-600">
                         {formatDate(b.checkin_date)} – {formatDate(b.checkout_date)}
                       </Text>
                       <Text className="mt-2 text-sm text-zinc-500">
@@ -359,7 +361,7 @@ export function CheckInScreen() {
                         </Text>
                       ) : null}
                     </View>
-                    <ChevronRightIcon color="#cbd5e1" size={24} />
+                    <ChevronRightIcon color="#d4d4d8" size={24} />
                   </Pressable>
                 ))}
               </View>
@@ -388,7 +390,7 @@ export function CheckInScreen() {
                 </Text>
               ) : null}
 
-              <View className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
+              <View className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
                 <DetailRow
                   label="Primary Guest"
                   value={getMemberDisplayName(state.selectedBooking.member)}
@@ -417,16 +419,16 @@ export function CheckInScreen() {
               </View>
             </ScrollView>
 
-            <View className="border-t border-zinc-200 bg-white p-6 shadow-sm">
+            <View className="border-t border-zinc-200 bg-white p-6">
               <View className="flex-row gap-4">
                 <Pressable
                   onPress={() => actions.setStep('results')}
-                  className="flex-1 items-center justify-center rounded-xl border-2 border-zinc-200 bg-white py-4 active:bg-zinc-50">
+                  className="flex-1 items-center justify-center rounded-md border border-zinc-300 bg-white py-4 active:bg-zinc-50">
                   <Text className="text-lg font-bold text-zinc-700">Back</Text>
                 </Pressable>
                 <Pressable
                   onPress={actions.handleConfirmDetails}
-                  className="flex-[2] items-center justify-center rounded-xl bg-brand py-4 active:opacity-90">
+                  className="flex-[2] items-center justify-center rounded-md bg-blue-700 py-4 active:bg-blue-800">
                   <Text className="text-lg font-bold text-white">Looks Good, Continue</Text>
                 </Pressable>
               </View>
@@ -440,10 +442,10 @@ export function CheckInScreen() {
               className="flex-1"
               contentContainerStyle={{ padding: 24 }}
               showsVerticalScrollIndicator={false}>
-              <Text className="mb-6 text-2xl font-extrabold text-zinc-900">
+              <Text className="mb-6 text-2xl font-bold text-zinc-900">
                 {ELECTRONIC_CONSENT_SECTION.title}
               </Text>
-              <View className="rounded-2xl border border-zinc-200 bg-white p-6">
+              <View className="rounded-xl border border-zinc-100 bg-white p-6">
                 <Markdown style={markdownStyles}>{ELECTRONIC_CONSENT_SECTION.body}</Markdown>
               </View>
               {!rulesReady ? (
@@ -455,12 +457,12 @@ export function CheckInScreen() {
                         use the paper sign-in book.
                       </Text>
                       <Pressable onPress={() => retryInfo()} className="mt-3 py-2">
-                        <Text className="text-base font-bold text-brand">Try again</Text>
+                        <Text className="text-base font-bold text-blue-600">Try again</Text>
                       </Pressable>
                     </>
                   ) : (
                     <>
-                      <ActivityIndicator color="#1b1b52" />
+                      <ActivityIndicator color="#1381fd" />
                       <Text className="mt-2 text-sm text-zinc-500">
                         Loading the property rules…
                       </Text>
@@ -474,14 +476,14 @@ export function CheckInScreen() {
               <View className="flex-row gap-4">
                 <Pressable
                   onPress={actions.handleDeclineConsent}
-                  className="flex-1 items-center justify-center rounded-xl border-2 border-zinc-200 bg-white py-4 active:bg-zinc-50">
+                  className="flex-1 items-center justify-center rounded-md border border-zinc-300 bg-white py-4 active:bg-zinc-50">
                   <Text className="text-base font-bold text-zinc-700">Use the paper book</Text>
                 </Pressable>
                 <Pressable
                   onPress={actions.handleConsent}
                   disabled={!rulesReady}
                   accessibilityState={{ disabled: !rulesReady }}
-                  className="flex-[2] items-center justify-center rounded-xl bg-brand py-4 active:opacity-90 disabled:opacity-40">
+                  className="flex-[2] items-center justify-center rounded-md bg-blue-700 py-4 active:bg-blue-800 disabled:opacity-40">
                   <Text className="text-lg font-bold text-white">I consent — continue</Text>
                 </Pressable>
               </View>
@@ -493,8 +495,8 @@ export function CheckInScreen() {
           <Animated.View
             entering={FadeIn.duration(300)}
             className="flex-1 items-center justify-center px-6">
-            <View className="w-full max-w-md items-center rounded-3xl border border-zinc-100 bg-white p-8">
-              <Text className="text-center text-2xl font-extrabold text-zinc-900">
+            <View className="w-full max-w-md items-center rounded-xl border border-zinc-100 bg-white p-8">
+              <Text className="text-center text-2xl font-bold text-zinc-900">
                 No problem — use the paper book
               </Text>
               <Text className="mt-3 text-center text-lg text-zinc-500">
@@ -505,14 +507,14 @@ export function CheckInScreen() {
               <View className="mt-8 w-full gap-3">
                 <Pressable
                   onPress={() => actions.setStep('consent')}
-                  className="w-full items-center rounded-xl border-2 border-zinc-200 bg-white px-6 py-4 active:bg-zinc-50">
+                  className="w-full items-center rounded-md border border-zinc-300 bg-white px-6 py-4 active:bg-zinc-50">
                   <Text className="text-lg font-bold text-zinc-700">
                     Actually, I’ll sign on the tablet
                   </Text>
                 </Pressable>
                 <Pressable
                   onPress={() => navigation.popTo('Landing')}
-                  className="w-full items-center rounded-xl bg-brand px-6 py-4 active:opacity-90">
+                  className="w-full items-center rounded-md bg-blue-700 px-6 py-4 active:bg-blue-800">
                   <Text className="text-lg font-bold text-white">Return to Home</Text>
                 </Pressable>
               </View>
@@ -575,20 +577,20 @@ export function CheckInScreen() {
               ))}
 
               <Pressable onPress={actions.handleAddVehicle} className="mt-2 self-center py-2">
-                <Text className="text-base font-bold text-brand">+ Add another vehicle</Text>
+                <Text className="text-base font-bold text-blue-600">+ Add another vehicle</Text>
               </Pressable>
             </ScrollView>
 
-            <View className="border-t border-zinc-200 bg-white p-6 shadow-sm">
+            <View className="border-t border-zinc-200 bg-white p-6">
               <View className="flex-row gap-4">
                 <Pressable
                   onPress={() => actions.setStep('consent')}
-                  className="flex-1 items-center justify-center rounded-xl border-2 border-zinc-200 bg-white py-4 active:bg-zinc-50">
+                  className="flex-1 items-center justify-center rounded-md border border-zinc-300 bg-white py-4 active:bg-zinc-50">
                   <Text className="text-lg font-bold text-zinc-700">Back</Text>
                 </Pressable>
                 <Pressable
                   onPress={actions.beginSigning}
-                  className="flex-[2] items-center justify-center rounded-xl bg-brand py-4 active:opacity-90">
+                  className="flex-[2] items-center justify-center rounded-md bg-blue-700 py-4 active:bg-blue-800">
                   <Text className="text-lg font-bold text-white">Continue to sign</Text>
                 </Pressable>
               </View>
@@ -602,11 +604,11 @@ export function CheckInScreen() {
             className="flex-1 items-center justify-center px-6">
             <Animated.View
               entering={FadeInDown.duration(500).springify()}
-              className="w-full max-w-md items-center rounded-3xl border border-zinc-100 bg-white p-8 shadow-sm">
+              className="w-full max-w-md items-center rounded-xl border border-zinc-100 bg-white p-8">
               <View className="mb-6 h-24 w-24 items-center justify-center rounded-full bg-green-100">
                 <CheckCircleSolidIcon color="#16a34a" size={56} />
               </View>
-              <Text className="text-center text-3xl font-extrabold text-zinc-900">
+              <Text className="text-center text-3xl font-bold text-zinc-900">
                 {"You're all set!"}
               </Text>
               <Text className="mt-3 text-center text-lg text-zinc-500">
@@ -630,12 +632,12 @@ export function CheckInScreen() {
               <View className="mt-10 w-full gap-3">
                 <Pressable
                   onPress={() => navigation.popTo('Landing')}
-                  className="w-full items-center rounded-xl bg-brand px-6 py-4 active:opacity-90">
+                  className="w-full items-center rounded-md bg-blue-700 px-6 py-4 active:bg-blue-800">
                   <Text className="text-lg font-bold text-white">Return to Home</Text>
                 </Pressable>
                 <Pressable
                   onPress={actions.handleStartOver}
-                  className="w-full items-center rounded-xl border-2 border-zinc-200 bg-white px-6 py-4 active:bg-zinc-50">
+                  className="w-full items-center rounded-md border border-zinc-300 bg-white px-6 py-4 active:bg-zinc-50">
                   <Text className="text-lg font-bold text-zinc-700">Check in another guest</Text>
                 </Pressable>
               </View>
@@ -660,7 +662,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   colorCircleSelected: {
-    borderColor: '#1b1b52',
+    borderColor: '#1381fd',
   },
   colorCircleUnselected: {
     borderColor: 'transparent',

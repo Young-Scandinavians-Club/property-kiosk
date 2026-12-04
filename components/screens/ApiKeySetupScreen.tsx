@@ -81,12 +81,12 @@ export function ApiKeySetupScreen({ onConfigured }: Props) {
               setError(null);
             }}
             placeholder="Enter API key"
-            placeholderTextColor="#9ca3af"
+            placeholderTextColor="#a1a1aa"
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
             editable={!saving}
-            className="w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-base text-zinc-900"
+            className="w-full rounded border border-zinc-300 bg-white px-4 py-3 text-base text-zinc-900 shadow-sm focus:border-blue-600"
           />
 
           <Text className="mb-2 mt-4 text-sm font-medium text-zinc-700">Environment</Text>
@@ -96,7 +96,7 @@ export function ApiKeySetupScreen({ onConfigured }: Props) {
                 key={opt.value}
                 onPress={() => setEnvironment(opt.value)}
                 disabled={saving}
-                className={`rounded-xl px-4 py-2.5 ${environment === opt.value ? 'bg-brand' : 'bg-zinc-200'}`}>
+                className={`rounded-md px-4 py-2.5 ${environment === opt.value ? 'bg-blue-600' : 'bg-zinc-200'}`}>
                 <Text
                   className={`font-medium ${environment === opt.value ? 'text-white' : 'text-zinc-700'}`}>
                   {opt.label}
@@ -112,7 +112,7 @@ export function ApiKeySetupScreen({ onConfigured }: Props) {
                 key={opt.value}
                 onPress={() => setProperty(opt.value)}
                 disabled={saving}
-                className={`rounded-xl px-4 py-2.5 ${property === opt.value ? 'bg-brand' : 'bg-zinc-200'}`}>
+                className={`rounded-md px-4 py-2.5 ${property === opt.value ? 'bg-blue-600' : 'bg-zinc-200'}`}>
                 <Text
                   className={`font-medium ${property === opt.value ? 'text-white' : 'text-zinc-700'}`}>
                   {opt.label}
@@ -126,7 +126,7 @@ export function ApiKeySetupScreen({ onConfigured }: Props) {
           <Pressable
             onPress={handleSave}
             disabled={saving}
-            className="mt-6 w-full items-center justify-center rounded-2xl bg-brand py-4 active:opacity-90 disabled:opacity-70">
+            className="mt-6 w-full items-center justify-center rounded-md bg-blue-700 py-4 active:bg-blue-800 disabled:opacity-70">
             {saving ? (
               <ActivityIndicator color="white" />
             ) : (

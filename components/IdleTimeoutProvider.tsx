@@ -177,7 +177,7 @@ export function IdleTimeoutProvider({ children, navigationRef }: Props) {
               <Text className="text-center text-xl font-semibold text-zinc-900">
                 Returning to home
               </Text>
-              <Text className="mt-2 text-center text-8xl font-bold text-brand">
+              <Text className="mt-2 text-center text-8xl font-bold text-blue-600">
                 {countdownSeconds}s
               </Text>
               <Text className="mt-2 text-center text-base text-zinc-500">Tap to stay</Text>
@@ -192,7 +192,7 @@ export function IdleTimeoutProvider({ children, navigationRef }: Props) {
 const styles = StyleSheet.create({
   timerCard: {
     backgroundColor: 'white',
-    borderRadius: 24,
+    borderRadius: 12,
     paddingVertical: 24,
     paddingHorizontal: 36,
     minWidth: 200,
@@ -201,11 +201,11 @@ const styles = StyleSheet.create({
       ios: {
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
+        shadowOpacity: 0.15,
         shadowRadius: 8,
       },
       android: {
-        elevation: 8,
+        elevation: 6,
       },
     }),
   },

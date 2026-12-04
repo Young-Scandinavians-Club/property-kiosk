@@ -94,7 +94,7 @@ export function EventQRScreen() {
           style={[styles.backButton, { top: insets.top + 12 }]}
           accessibilityRole="button"
           accessibilityLabel="Go back">
-          <ChevronLeftIcon color="#1b1b52" size={20} />
+          <ChevronLeftIcon color="#1381fd" size={20} />
         </Pressable>
 
         {/* Content */}
@@ -122,7 +122,7 @@ export function EventQRScreen() {
             ) : null}
             {event.pricing_info ? (
               <View style={styles.metaRow}>
-                <TicketIcon color="#2563eb" size={15} />
+                <TicketIcon color="#1381fd" size={15} />
                 <Text style={styles.priceText}>{event.pricing_info.display_text}</Text>
               </View>
             ) : null}
@@ -140,7 +140,7 @@ export function EventQRScreen() {
           {/* QR section */}
           <Animated.View entering={FadeIn.delay(200).duration(400)} style={styles.qrSection}>
             <View style={styles.qrCard}>
-              <QRCode value={eventUrl} size={200} backgroundColor="white" color="#0f172a" />
+              <QRCode value={eventUrl} size={200} backgroundColor="white" color="#18181b" />
             </View>
             <Text style={styles.qrLabel}>Scan to view details &amp; buy tickets</Text>
             <Text style={styles.qrUrl}>{eventUrl}</Text>
@@ -154,7 +154,7 @@ export function EventQRScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: 'white' },
   hero: { height: HERO_HEIGHT },
-  heroFallback: { backgroundColor: '#1e293b' },
+  heroFallback: { backgroundColor: '#27272a' },
   heroGradient: {
     position: 'absolute',
     left: 0,
@@ -174,9 +174,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 4,
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    elevation: 2,
   },
   content: {
     paddingHorizontal: 24,
@@ -186,52 +186,53 @@ const styles = StyleSheet.create({
   sellingFastBadge: {
     alignSelf: 'flex-start',
     backgroundColor: '#fef3c7',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
+    borderRadius: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     marginBottom: 12,
   },
-  sellingFastText: { fontSize: 11, fontWeight: '700', color: '#92400e' },
+  sellingFastText: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: '#92400e',
+    textTransform: 'uppercase',
+    letterSpacing: 1.2,
+  },
   title: {
     fontSize: 26,
-    fontWeight: '800',
-    color: '#0f172a',
+    fontWeight: '900',
+    color: '#18181b',
     lineHeight: 32,
   },
   metaList: { marginTop: 14, gap: 8 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   metaText: { fontSize: 14, color: '#71717a' },
-  priceText: { fontSize: 14, fontWeight: '600', color: '#2563eb' },
-  divider: { height: 1, backgroundColor: '#f1f5f9', marginVertical: 24 },
+  priceText: { fontSize: 14, fontWeight: '600', color: '#1381fd' },
+  divider: { height: 1, backgroundColor: '#f4f4f5', marginVertical: 24 },
   description: {
-    fontSize: 15,
-    color: '#475569',
-    lineHeight: 24,
+    fontSize: 16,
+    color: '#52525b',
+    lineHeight: 26,
   },
   qrSection: { alignItems: 'center' },
   qrCard: {
     padding: 20,
     backgroundColor: 'white',
-    borderRadius: 24,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
+    borderColor: '#e4e4e7',
   },
   qrLabel: {
     marginTop: 20,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '600',
-    color: '#334155',
+    color: '#3f3f46',
     textAlign: 'center',
   },
   qrUrl: {
     marginTop: 6,
-    fontSize: 11,
-    color: '#94a3b8',
+    fontSize: 12,
+    color: '#71717a',
     textAlign: 'center',
   },
 });
