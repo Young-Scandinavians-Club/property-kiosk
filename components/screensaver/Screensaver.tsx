@@ -458,6 +458,7 @@ export function Screensaver({ events, onDismiss, motionActive = false }: Props) 
       visible
       animationType="fade"
       statusBarTranslucent
+      navigationBarTranslucent
       supportedOrientations={['portrait', 'landscape']}
       onRequestClose={onDismiss}>
       <Pressable

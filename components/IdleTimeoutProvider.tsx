@@ -154,6 +154,7 @@ export function IdleTimeoutProvider({ children, navigationRef }: Props) {
           transparent
           animationType="fade"
           statusBarTranslucent
+          navigationBarTranslucent
           onShow={() => log('MODAL', 'onShow fired — modal is now visible')}
           onDismiss={() => log('MODAL', 'onDismiss fired — modal dismissed')}>
           <View
