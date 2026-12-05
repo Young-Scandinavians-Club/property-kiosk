@@ -119,11 +119,27 @@ else
   DEVICE_ARG=(--device "$AVD_NAME")
 fi
 
-echo "==> Building and launching the app (npx expo run:android)..."
+echo "==> Lock Task Mode: the app will be made Device Owner once it is installed (KIOSK_LOCK=0 to skip)..."
+# Runs in the background because the build/install below is what puts the app on the
+# device; it waits for that, provisions, then exits. Its output interleaves with Metro's.
+./scripts/provision-kiosk-android.sh &
+
+# KIOSK_VARIANT=release builds the bundled release app (what the real tablet runs, and the
+# only kind that takes over-the-air updates). The default debug build loads JS from Metro.
+VARIANT_ARG=()
+if [[ "${KIOSK_VARIANT:-debug}" == "release" ]]; then
+  VARIANT_ARG=(--variant release)
+fi
+
+echo "==> Building and launching the app (npx expo run:android ${VARIANT_ARG[*]:-})..."
 # Avoid expanding an empty array under `set -u`: harmless on modern bash, but
 # stock macOS ships bash 3.2, which treats that as an unbound-variable error.
-if [[ ${#DEVICE_ARG[@]} -gt 0 ]]; then
+if [[ ${#DEVICE_ARG[@]} -gt 0 && ${#VARIANT_ARG[@]} -gt 0 ]]; then
+  exec npx expo run:android "${DEVICE_ARG[@]}" "${VARIANT_ARG[@]}"
+elif [[ ${#DEVICE_ARG[@]} -gt 0 ]]; then
   exec npx expo run:android "${DEVICE_ARG[@]}"
+elif [[ ${#VARIANT_ARG[@]} -gt 0 ]]; then
+  exec npx expo run:android "${VARIANT_ARG[@]}"
 else
   exec npx expo run:android
 fi

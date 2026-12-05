@@ -6,6 +6,7 @@ import { CameraMotionSensor } from './CameraMotionSensor';
 import { Screensaver } from './Screensaver';
 
 import type { RootStackParamList } from '@/components/navigation/types';
+import { useOtaUpdates } from '@/lib/useOtaUpdates';
 import { useUpcomingEvents } from '@/lib/useUpcomingEvents';
 
 const DEFAULT_IDLE_SECONDS = 60;
@@ -44,6 +45,8 @@ export function ScreensaverProvider({ children, navigationRef }: Props) {
   const [active, setActive] = useState(false);
   const [motionAvailable, setMotionAvailable] = useState(true);
   const { data: events } = useUpcomingEvents();
+  // A downloaded app update is applied only while the screensaver is up (nobody is mid-flow).
+  useOtaUpdates(active);
 
   // Real values are set before first paint in the layout effect below; the
   // placeholders just keep Date.now() out of render.

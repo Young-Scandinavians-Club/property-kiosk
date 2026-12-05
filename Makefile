@@ -20,5 +20,11 @@ test: ## Run tests
 ios: ## Run the app in the iOS Simulator (checks/installs prerequisites first, macOS only)
 	./scripts/run-ios.sh
 
-android: ## Run the app in an Android Emulator (checks/installs prerequisites first)
+android: ## Run the app in an Android Emulator in Lock Task Mode (checks/installs prerequisites first; KIOSK_LOCK=0 to skip locking)
 	./scripts/run-android.sh
+
+android-release: ## Build and install the RELEASE app (JS bundled, accepts over-the-air updates) on the connected tablet/emulator
+	KIOSK_VARIANT=release ./scripts/run-android.sh
+
+update: ## Publish the current JS/assets to the kiosks over the air (EAS Update, production channel). MSG="what changed"
+	npx eas-cli update --channel production --message "$${MSG:-Kiosk update}"

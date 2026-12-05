@@ -123,6 +123,36 @@ npm run ios        # Build and run on iOS
 npm run android    # Build and run on Android
 ```
 
+## Over-the-air updates (EAS Update)
+
+The kiosk updates itself, so you don't need to visit the tablet for JS, styling, copy or asset changes.
+
+- `expo-updates` is configured in `app.json` (`runtimeVersion` uses the `fingerprint` policy; the build's channel is `production`).
+- `lib/useOtaUpdates.ts` (mounted in `ScreensaverProvider`) checks for a published update on launch and every 15 minutes, and downloads it in the background. It restarts into the new version **only while the screensaver is showing**, so a guest mid check-in is never interrupted.
+- Only **release** builds take updates. Debug builds (`make android`) load JS from Metro and ignore them.
+
+**One-time setup** (needs your Expo account; this writes the project ID and update URL into `app.json`):
+
+```bash
+npx eas-cli login
+npx eas-cli init
+npx eas-cli update:configure
+```
+
+Then build and install the release app on the tablet once, with `make android-release` or `npx eas-cli build -p android --profile production`.
+
+**Shipping a change from then on:**
+
+```bash
+make update MSG="Fix waiver scroll"   # = eas update --channel production
+```
+
+The tablet picks it up within ~15 minutes and applies it the next time the screensaver starts.
+
+**What can't go over the air.** Anything that changes native code needs a new build installed on the tablet: a new native dependency or Expo SDK bump, edits to `modules/kiosk-lock` or `plugins/`, and `app.json` native settings (permissions, icon, package name). The `fingerprint` runtime version makes this safe: such a build gets a new runtime version, so older installs never receive an incompatible JS bundle. Check what a change needs with `npx expo-updates fingerprint:generate`, and compare it against the previous fingerprint.
+
+**Rollback:** `npx eas-cli update:republish` an earlier update to the `production` channel (or `update:rollback-to-embedded`). Test risky changes on a spare device first by building the `preview` profile (channel `preview`) and publishing with `--channel preview`.
+
 ## Tech Stack
 
 - **Expo** SDK 58
