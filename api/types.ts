@@ -171,6 +171,16 @@ export interface PropertyInfoTab {
   sections: readonly PropertyInfoSection[];
 }
 
+/**
+ * How to reach the cabin master. `email` is the cabin mailbox and is always set
+ * for a known property; `name` and `phone` are null when no one holds the role.
+ */
+export interface PropertyCabinMaster {
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+}
+
 export interface PropertyInfo {
   property: PropertySlug;
   name: string;
@@ -183,6 +193,8 @@ export interface PropertyInfo {
   wifi_network: string | null;
   wifi_password: string | null;
   door_code: string | null;
+  /** Absent from older backends. */
+  cabin_master?: PropertyCabinMaster | null;
   tabs: readonly PropertyInfoTab[];
   /** Rooms for calendar row labels; may be absent for properties without rooms. */
   rooms?: readonly { id: string; name: string }[];

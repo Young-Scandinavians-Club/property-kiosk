@@ -6,13 +6,23 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 /** Widest the check-in content grows; keeps forms readable on a 10"+ tablet. */
 export const CONTENT_MAX_WIDTH = 760;
 
-/** Soft, layered elevation that renders the same on Android and iOS. */
+// ─── Elevation ───────────────────────────────────────────────────────────────
+//
+// Shadows use `boxShadow`, which renders identically on Android, iOS and web.
+// Android's `elevation` lights each view from a fixed point above the screen,
+// so identical cards cast differently shaped shadows depending on where they
+// sit; mixing it with iOS-style shadow props looked inconsistent. Every shadow
+// falls straight down from the same light, in two layers: a tight contact
+// shadow and a soft ambient one.
+
+/** Resting surfaces: cards, panels, tiles. */
 export const cardShadow: ViewStyle = {
-  shadowColor: '#0f172a',
-  shadowOpacity: 0.07,
-  shadowRadius: 14,
-  shadowOffset: { width: 0, height: 4 },
-  elevation: 2,
+  boxShadow: '0px 1px 2px rgba(15, 23, 42, 0.05), 0px 4px 14px rgba(15, 23, 42, 0.06)',
+};
+
+/** Surfaces pinned to the bottom edge, casting their shadow upward. */
+export const sheetShadow: ViewStyle = {
+  boxShadow: '0px -1px 2px rgba(15, 23, 42, 0.04), 0px -6px 18px rgba(15, 23, 42, 0.08)',
 };
 
 /** Text-field styling shared across the check-in flow. */
@@ -132,11 +142,7 @@ export function ActionBar({ children, hint }: PropsWithChildren<{ hint?: string 
         paddingBottom: Math.max(insets.bottom, 12) + 8,
         paddingLeft: Math.max(insets.left, 24),
         paddingRight: Math.max(insets.right, 24),
-        shadowColor: '#0f172a',
-        shadowOpacity: 0.1,
-        shadowRadius: 16,
-        shadowOffset: { width: 0, height: -4 },
-        elevation: 12,
+        ...sheetShadow,
       }}>
       <Column>
         {hint ? (

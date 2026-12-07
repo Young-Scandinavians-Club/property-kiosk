@@ -67,7 +67,7 @@ describe('App navigation', () => {
     // Rules & info flow
     fireEvent.press(screen.getByText('Rules & cabin info'));
     expect(await screen.findByText('Rules & info')).toBeTruthy();
-    expect(screen.getByText('Overview')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Overview' })).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Go back'));
     expect(await screen.findByLabelText('Young Scandinavians Club logo')).toBeTruthy();
 
@@ -87,7 +87,7 @@ describe('App navigation', () => {
     fireEvent.press(screen.getByLabelText('Go back'));
 
     fireEvent.press(screen.getByText('Rules & cabin info'));
-    await screen.findByText('Overview');
+    await screen.findByRole('tab', { name: 'Overview' });
     fireEvent.press(screen.getByLabelText('Go back'));
 
     // Should be back at landing

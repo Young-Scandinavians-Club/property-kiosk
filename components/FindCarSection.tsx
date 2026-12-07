@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-nati
 import { MagnifyingGlassIcon } from 'react-native-heroicons/outline';
 
 import type { Booking, CheckInVehicle, PropertySlug } from '@/api';
+import { Button, cardShadow } from '@/components/ui';
 import { VehicleIcon } from '@/components/VehicleIcon';
 import { getBookingVehicles, getMemberDisplayName } from '@/lib/bookingDisplay';
 import { getTodayInTimeZone } from '@/lib/dateOnly';
@@ -29,8 +30,10 @@ function FilterChip({
   return (
     <Pressable
       onPress={onPress}
-      className={`min-h-[44px] flex-row items-center gap-2 rounded-md border-2 px-4 py-2 ${
-        isSelected ? 'border-blue-600 bg-blue-600' : 'border-zinc-200 bg-white'
+      accessibilityRole="button"
+      accessibilityState={{ selected: isSelected }}
+      className={`min-h-[48px] flex-row items-center gap-2 rounded-full border-2 px-5 py-2 ${
+        isSelected ? 'border-blue-700 bg-blue-700' : 'border-zinc-200 bg-white active:bg-zinc-100'
       }`}>
       {swatchColor && (
         <View
@@ -38,31 +41,41 @@ function FilterChip({
           style={{ backgroundColor: swatchColor }}
         />
       )}
-      <Text className={`text-sm font-bold ${isSelected ? 'text-white' : 'text-zinc-700'}`}>
+      <Text className={`text-base font-semibold ${isSelected ? 'text-white' : 'text-zinc-700'}`}>
         {label}
       </Text>
     </Pressable>
   );
 }
 
+/** White/cream cars vanish on a light tile, so those get a dark one instead. */
+function isLightColor(hex: string): boolean {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return false;
+  const n = parseInt(m[1]!, 16);
+  const luminance = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return luminance > 0.85;
+}
+
 function VehicleResultRow({ entry }: { entry: VehicleEntry }) {
   const { vehicle, booking } = entry;
+  const hex = getVehicleColorHex(vehicle.color);
   return (
-    <View className="flex-row items-center gap-4 rounded-xl border border-zinc-100 bg-white p-4">
+    <View className="flex-row items-center gap-4 rounded-3xl bg-white px-5 py-4" style={cardShadow}>
       <View
-        className="h-14 w-14 items-center justify-center rounded-xl"
-        style={{ backgroundColor: `${getVehicleColorHex(vehicle.color)}22` }}>
-        <VehicleIcon type={vehicle.type} size={30} color={getVehicleColorHex(vehicle.color)} />
+        className="h-14 w-14 items-center justify-center rounded-2xl"
+        style={{ backgroundColor: isLightColor(hex) ? '#52525b' : `${hex}22` }}>
+        <VehicleIcon type={vehicle.type} size={30} color={hex} />
       </View>
       <View className="flex-1">
-        <Text className="text-base font-bold text-zinc-900">
+        <Text className="text-lg font-bold text-zinc-900">
           {vehicle.color || 'Unknown color'} {vehicle.type}
         </Text>
-        {vehicle.make ? <Text className="text-sm text-zinc-500">{vehicle.make}</Text> : null}
+        {vehicle.make ? <Text className="text-base text-zinc-500">{vehicle.make}</Text> : null}
       </View>
       <View className="items-end">
-        <Text className="text-sm font-bold text-blue-600">{getMemberDisplayName(booking)}</Text>
-        <Text className="text-xs text-zinc-500">
+        <Text className="text-lg font-bold text-blue-800">{getMemberDisplayName(booking)}</Text>
+        <Text className="text-base text-zinc-500">
           {booking.booking_mode === 'buyout'
             ? 'Full Buyout'
             : (booking.rooms?.map((r) => r.name).join(', ') ?? '')}
@@ -137,31 +150,17 @@ export function FindCarSection({ property }: { property: PropertySlug }) {
         <Text className="text-center text-lg text-zinc-600">
           {error instanceof Error ? error.message : 'Failed to load vehicles.'}
         </Text>
-        <Pressable
-          onPress={() => mutate()}
-          className="rounded-md bg-blue-700 px-8 py-4 active:bg-blue-800">
-          <Text className="text-lg font-bold text-white">Try again</Text>
-        </Pressable>
+        <Button label="Try again" size="lg" onPress={() => mutate()} />
       </View>
     );
   }
 
   return (
     <View className="gap-6 pb-8">
-      <View>
-        <Text className="mb-3 text-xl font-bold tracking-tight text-zinc-900">
-          Whose Car Is This?
-        </Text>
-        <Text className="text-base text-zinc-600">
-          Blocked in by a car? Filter by color or type to find it, then see who to ask — and which
-          room to knock on.
-        </Text>
-      </View>
-
       {entries.length === 0 ? (
-        <View className="items-center gap-3 rounded-xl border border-zinc-100 bg-white p-10">
-          <MagnifyingGlassIcon color="#a1a1aa" size={32} />
-          <Text className="text-center text-base font-medium text-zinc-500">
+        <View className="items-center gap-3 rounded-3xl bg-white p-12" style={cardShadow}>
+          <MagnifyingGlassIcon color="#a1a1aa" size={36} />
+          <Text className="text-center text-lg font-medium text-zinc-500">
             No vehicles are registered today.
           </Text>
         </View>
@@ -169,7 +168,7 @@ export function FindCarSection({ property }: { property: PropertySlug }) {
         <>
           {colorOptions.length > 1 && (
             <View>
-              <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-zinc-500">
+              <Text className="mb-2 text-xs font-bold uppercase tracking-widest text-zinc-400">
                 Color
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -190,7 +189,7 @@ export function FindCarSection({ property }: { property: PropertySlug }) {
 
           {typeOptions.length > 1 && (
             <View>
-              <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-zinc-500">
+              <Text className="mb-2 text-xs font-bold uppercase tracking-widest text-zinc-400">
                 Type
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -210,7 +209,7 @@ export function FindCarSection({ property }: { property: PropertySlug }) {
 
           <View className="gap-3">
             {filteredEntries.length === 0 ? (
-              <Text className="py-6 text-center text-base text-zinc-500">
+              <Text className="py-6 text-center text-lg text-zinc-500">
                 No vehicles match that filter.
               </Text>
             ) : (

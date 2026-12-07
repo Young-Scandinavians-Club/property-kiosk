@@ -86,7 +86,7 @@ describe('LandingScreen', () => {
     await renderLanding();
     fireEvent.press(screen.getByText('Rules & cabin info'));
     expect(await screen.findByText('Rules & info')).toBeTruthy();
-    expect(screen.getByText('Overview')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Overview' })).toBeTruthy();
   });
 
   it('navigates to Group screen when Group button is pressed', async () => {

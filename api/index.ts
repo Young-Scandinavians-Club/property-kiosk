@@ -139,6 +139,7 @@ export type {
   EventsResponse,
   EventTicketTier,
   IsoDateString,
+  PropertyCabinMaster,
   PropertyInfo,
   PropertyInfoResponse,
   PropertyInfoSection,

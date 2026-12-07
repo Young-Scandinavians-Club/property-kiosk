@@ -63,19 +63,34 @@ export function SkeletonBlock({ lines = 4 }: { lines?: number }) {
 
 export function RulesInfoSkeleton() {
   return (
-    <View className="flex-1 flex-row" style={{ gap: 12 }}>
-      {/* Nav skeleton - fixed width */}
-      <View style={{ width: '20%', flexShrink: 0, flexGrow: 0 }} className="gap-2">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} height={36} borderRadius={8} />
+    <View className="flex-1 flex-row gap-6">
+      {/* Navigation panel */}
+      <View className="mb-4 w-72 flex-shrink-0 gap-4 rounded-3xl bg-white p-5">
+        <Skeleton height={20} width="70%" />
+        {Array.from({ length: 6 }).map((_, i) => (
+          <View key={i} className="flex-row items-center gap-3">
+            <Skeleton height={40} width={40} borderRadius={12} />
+            <View className="flex-1">
+              <Skeleton height={14} width={i % 2 ? '60%' : '80%'} />
+            </View>
+          </View>
         ))}
       </View>
-      {/* Content skeleton - fills rest */}
-      <View style={{ flex: 1, minWidth: 0 }} className="gap-4">
-        <Skeleton height={28} width="60%" />
-        <View className="mt-2 gap-3">
-          <SkeletonBlock lines={6} />
+      {/* Detail */}
+      <View className="flex-1 gap-6" style={{ minWidth: 0, maxWidth: 860 }}>
+        <View className="flex-row items-center gap-5">
+          <Skeleton height={64} width={64} borderRadius={16} />
+          <View className="flex-1 gap-2">
+            <Skeleton height={12} width="25%" />
+            <Skeleton height={28} width="45%" />
+          </View>
         </View>
+        {Array.from({ length: 2 }).map((_, i) => (
+          <View key={i} className="gap-4 rounded-3xl bg-white p-7">
+            <Skeleton height={20} width="40%" />
+            <SkeletonBlock lines={4} />
+          </View>
+        ))}
       </View>
     </View>
   );

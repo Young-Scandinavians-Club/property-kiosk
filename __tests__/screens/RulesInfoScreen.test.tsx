@@ -182,7 +182,7 @@ describe('RulesInfoScreen', () => {
       fireEvent.press(screen.getByText('Rules & cabin info'));
 
       expect(await screen.findByText('Rules & info')).toBeTruthy();
-      expect(screen.getByText('Welcome')).toBeTruthy();
+      expect(screen.getByRole('tab', { name: 'Welcome' })).toBeTruthy();
       expect(screen.getByText('TL;DR')).toBeTruthy();
     });
 
@@ -190,10 +190,10 @@ describe('RulesInfoScreen', () => {
       await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
 
-      await screen.findByText('Welcome');
-      expect(screen.getByText('Welcome')).toBeTruthy();
-      expect(screen.getByText('Pet Policy')).toBeTruthy();
-      expect(screen.getByText('Parking')).toBeTruthy();
+      await screen.findByRole('tab', { name: 'Welcome' });
+      expect(screen.getByRole('tab', { name: 'Welcome' })).toBeTruthy();
+      expect(screen.getByRole('tab', { name: 'Pet Policy' })).toBeTruthy();
+      expect(screen.getByRole('tab', { name: 'Parking' })).toBeTruthy();
     });
 
     it('shows first tab content by default', async () => {
@@ -209,9 +209,9 @@ describe('RulesInfoScreen', () => {
     it('switches to Pet Policy content when Pet Policy tab is pressed', async () => {
       await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
-      await screen.findByText('Welcome');
+      await screen.findByRole('tab', { name: 'Welcome' });
 
-      fireEvent.press(screen.getByText('Pet Policy'));
+      fireEvent.press(screen.getByRole('tab', { name: 'Pet Policy' }));
       expect(screen.getByText('Dogs')).toBeTruthy();
       expect(screen.getByText('Dogs are welcome with a $50 pet fee.')).toBeTruthy();
       expect(screen.getByText('Cats')).toBeTruthy();
@@ -221,16 +221,16 @@ describe('RulesInfoScreen', () => {
     it('switches to Parking content when Parking tab is pressed', async () => {
       await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
-      await screen.findByText('Welcome');
+      await screen.findByRole('tab', { name: 'Welcome' });
 
-      fireEvent.press(screen.getByText('Parking'));
+      fireEvent.press(screen.getByRole('tab', { name: 'Parking' }));
       expect(screen.getByText('Park in designated spots only. Max 2 vehicles.')).toBeTruthy();
     });
 
     it('renders markdown section content', async () => {
       await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
-      await screen.findByText('Welcome');
+      await screen.findByRole('tab', { name: 'Welcome' });
 
       // Section content is rendered via Markdown (Welcome2024! appears in Wi-Fi Password section)
       expect(screen.getByText('Welcome2024!')).toBeTruthy();
@@ -245,7 +245,7 @@ describe('RulesInfoScreen', () => {
     it('navigates back when back button is pressed', async () => {
       await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
-      await screen.findByText('Welcome');
+      await screen.findByRole('tab', { name: 'Welcome' });
 
       fireEvent.press(screen.getByLabelText('Go back'));
       expect(screen.getByLabelText('Young Scandinavians Club logo')).toBeTruthy();
@@ -262,12 +262,12 @@ describe('RulesInfoScreen', () => {
       });
     });
 
-    it('shows Info nav and fallback content with check-in/out instructions', async () => {
+    it('shows an Overview tab with times, Wi-Fi, door code and legacy instructions with check-in/out instructions', async () => {
       await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
 
-      await screen.findByText('Info');
-      expect(screen.getByText('Clear Lake Property')).toBeTruthy();
+      await screen.findByRole('tab', { name: 'Overview' });
+      expect(screen.getAllByText('Clear Lake Property').length).toBeGreaterThan(0);
       expect(screen.getByText('Check in at the office.')).toBeTruthy();
       expect(screen.getByText('Leave keys at the front desk.')).toBeTruthy();
       expect(screen.getByText('Pool closes at 10 PM.')).toBeTruthy();
@@ -291,15 +291,88 @@ describe('RulesInfoScreen', () => {
       await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
 
-      await screen.findByText('Info');
-      expect(screen.getByText('Minimal Property')).toBeTruthy();
+      await screen.findByRole('tab', { name: 'Overview' });
+      expect(screen.getAllByText('Minimal Property').length).toBeGreaterThan(0);
       // Check-in/out times rendered in markdown (may be in same text node)
       expect(screen.getByText(/4:00 PM/)).toBeTruthy();
       expect(screen.getByText(/10:00 AM/)).toBeTruthy();
     });
   });
 
-  describe('Whose Car?', () => {
+  describe('Cabin Master contact', () => {
+    const withCabinMaster = {
+      ...mockPropertyInfo,
+      cabin_master: { name: 'Anna Svensson', phone: '(415) 900-9004', email: 'tahoe@ysc.org' },
+      tabs: [
+        ...mockPropertyInfo.tabs,
+        {
+          id: 'emergency',
+          title: 'Emergency',
+          sections: [
+            { title: 'Call 911', content: '**Call 911** for emergencies.' },
+            {
+              title: 'Cabin Master',
+              content: 'Contact the Cabin Master.\n\n**Email:** `tahoe@ysc.org`',
+            },
+          ],
+        },
+      ],
+    };
+
+    it('is always visible in the navigation panel', async () => {
+      (usePropertyInfo as jest.Mock).mockReturnValue({
+        data: withCabinMaster,
+        error: null,
+        isLoading: false,
+        mutate: jest.fn(),
+      });
+      await renderRulesInfo();
+      fireEvent.press(screen.getByText('Rules & cabin info'));
+      await screen.findByRole('tab', { name: 'Welcome' });
+
+      expect(screen.getByLabelText('Cabin Master contact')).toBeTruthy();
+      expect(screen.getByText('Anna Svensson')).toBeTruthy();
+      expect(screen.getByText('(415) 900-9004')).toBeTruthy();
+      expect(screen.getByText('tahoe@ysc.org')).toBeTruthy();
+    });
+
+    it('replaces the Emergency tab section with the live name and phone', async () => {
+      (usePropertyInfo as jest.Mock).mockReturnValue({
+        data: withCabinMaster,
+        error: null,
+        isLoading: false,
+        mutate: jest.fn(),
+      });
+      await renderRulesInfo();
+      fireEvent.press(screen.getByText('Rules & cabin info'));
+      await screen.findByRole('tab', { name: 'Welcome' });
+
+      fireEvent.press(screen.getByRole('tab', { name: 'Emergency' }));
+
+      // Footer + card.
+      expect(screen.getAllByText('Anna Svensson')).toHaveLength(2);
+      expect(screen.getAllByText('(415) 900-9004')).toHaveLength(2);
+      expect(screen.queryByText('Contact the Cabin Master.')).toBeNull();
+    });
+
+    it('falls back to the rules text when the backend sends no contact', async () => {
+      (usePropertyInfo as jest.Mock).mockReturnValue({
+        data: { ...withCabinMaster, cabin_master: undefined },
+        error: null,
+        isLoading: false,
+        mutate: jest.fn(),
+      });
+      await renderRulesInfo();
+      fireEvent.press(screen.getByText('Rules & cabin info'));
+      await screen.findByRole('tab', { name: 'Welcome' });
+
+      expect(screen.queryByLabelText('Cabin Master contact')).toBeNull();
+      fireEvent.press(screen.getByRole('tab', { name: 'Emergency' }));
+      expect(screen.getByText('Contact the Cabin Master.')).toBeTruthy();
+    });
+  });
+
+  describe('Whose car?', () => {
     const mockCalendarWithVehicles = {
       data: {
         '2025-03-15': [
@@ -375,17 +448,17 @@ describe('RulesInfoScreen', () => {
     it('is always visible in the nav, even alongside real content tabs', async () => {
       await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
-      await screen.findByText('Welcome');
+      await screen.findByRole('tab', { name: 'Welcome' });
 
-      expect(screen.getByText('Whose Car?')).toBeTruthy();
+      expect(screen.getByRole('tab', { name: 'Whose car?' })).toBeTruthy();
     });
 
     it('lists every currently-registered vehicle with its owner', async () => {
       await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
-      await screen.findByText('Welcome');
+      await screen.findByRole('tab', { name: 'Welcome' });
 
-      fireEvent.press(screen.getByText('Whose Car?'));
+      fireEvent.press(screen.getByRole('tab', { name: 'Whose car?' }));
 
       expect(await screen.findByText('Blue Sedan')).toBeTruthy();
       expect(screen.getByText('Toyota Camry')).toBeTruthy();
@@ -401,8 +474,8 @@ describe('RulesInfoScreen', () => {
     it('filters results when a color chip is tapped', async () => {
       await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
-      await screen.findByText('Welcome');
-      fireEvent.press(screen.getByText('Whose Car?'));
+      await screen.findByRole('tab', { name: 'Welcome' });
+      fireEvent.press(screen.getByRole('tab', { name: 'Whose car?' }));
       await screen.findByText('Blue Sedan');
 
       fireEvent.press(screen.getByText('Blue'));
@@ -418,8 +491,8 @@ describe('RulesInfoScreen', () => {
     it('filters results when a type chip is tapped', async () => {
       await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
-      await screen.findByText('Welcome');
-      fireEvent.press(screen.getByText('Whose Car?'));
+      await screen.findByRole('tab', { name: 'Welcome' });
+      fireEvent.press(screen.getByRole('tab', { name: 'Whose car?' }));
       await screen.findByText('Blue Sedan');
 
       fireEvent.press(screen.getByText('SUV'));
@@ -438,8 +511,8 @@ describe('RulesInfoScreen', () => {
 
       await renderRulesInfo();
       fireEvent.press(screen.getByText('Rules & cabin info'));
-      await screen.findByText('Welcome');
-      fireEvent.press(screen.getByText('Whose Car?'));
+      await screen.findByRole('tab', { name: 'Welcome' });
+      fireEvent.press(screen.getByRole('tab', { name: 'Whose car?' }));
 
       expect(await screen.findByText('No vehicles are registered today.')).toBeTruthy();
     });
